@@ -1,0 +1,12 @@
+# Copy to agent_config.yaml (git-ignored) and fill in the values Band shows you
+# when you create each agent ("Agents" > "Connect remote agent"). The API key is
+# shown only once.
+red:
+  agent_id: "<RED_AGENT_ID>"
+  api_key: "band_a_<RED_KEY>"
+blue:
+  agent_id: "<BLUE_AGENT_ID>"
+  api_key: "band_a_<BLUE_KEY>"
+referee:
+  agent_id: "<REFEREE_AGENT_ID>"
+  api_key: "band_a_<REFEREE_KEY>"

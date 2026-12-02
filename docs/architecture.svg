@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" font-family="'Segoe UI Variable Text','Segoe UI',system-ui,-apple-system,Roboto,sans-serif">
+  <defs>
+    <pattern id="rg" width="28" height="12" patternUnits="userSpaceOnUse">
+      <path d="M14 1l5 5-5 5-5-5z" fill="#FFB22E"/><circle cx="2" cy="6" r="1.6" fill="#F0489A"/><circle cx="26" cy="6" r="1.6" fill="#F0489A"/>
+      <path d="M5 6h3M20 6h3" stroke="#FF7A1A" stroke-width="1.2"/>
+    </pattern>
+    <radialGradient id="glow" cx="85%" cy="0%" r="70%"><stop offset="0" stop-color="#FF7A1A" stop-opacity=".16"/><stop offset="1" stop-color="#FF7A1A" stop-opacity="0"/></radialGradient>
+    <marker id="aR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0 0L10 5L0 10z" fill="#FF5A54"/></marker>
+    <marker id="aB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5B9BFF"/></marker>
+    <marker id="aG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0 0L10 5L0 10z" fill="#FFB22E"/></marker>
+    <marker id="aW" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0 0L10 5L0 10z" fill="#FBF0DC"/></marker>
+    <marker id="aM" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0 0L10 5L0 10z" fill="#9A8CB2"/></marker>
+    <g id="diya"><path d="M24 3c4 6 9 10 9 17a9 9 0 0 1-18 0c0-4 2-7 4-9 1 3 2 4 3.5 4 .5-4-1-8 1.5-12z" fill="#FFB22E"/><path d="M24 20c2 2 3.5 3.5 3.5 6a3.5 3.5 0 0 1-7 0c0-2 1.5-3.5 3.5-6z" fill="#FFF3C4"/></g>
+  </defs>
+
+  <rect width="1600" height="900" fill="#140B24"/><rect width="1600" height="900" fill="url(#glow)"/>
+  <rect y="86" width="1600" height="12" fill="url(#rg)" opacity=".9"/>
+  <text x="60" y="52" fill="#FBF0DC" font-size="38" font-weight="800" font-family="'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif">Red/Blue Room: how the agents work together</text>
+  <text x="60" y="76" fill="#C9BBDA" font-size="17">Three autonomous agents in one Band room. Every arrow is a Band message: a short human summary plus a JSON envelope.</text>
+
+  <!-- Band room -->
+  <rect x="40" y="120" width="1010" height="470" rx="18" fill="#1D1233" stroke="#FFB22E" stroke-opacity=".45" stroke-width="2"/>
+  <text x="64" y="152" fill="#FFD487" font-size="18" font-weight="700">Band room (shared context, @mentions)</text>
+
+  <!-- human -->
+  <rect x="80" y="180" width="210" height="64" rx="12" fill="#2A1B47" stroke="#FBF0DC" stroke-opacity=".6"/>
+  <text x="185" y="208" fill="#FBF0DC" font-size="19" font-weight="700" text-anchor="middle">You</text>
+  <text x="185" y="230" fill="#C9BBDA" font-size="14.5" text-anchor="middle">types one line in the room</text>
+
+  <!-- referee -->
+  <rect x="410" y="170" width="290" height="110" rx="14" fill="#2A1B47" stroke="#FFB22E" stroke-width="2.5"/>
+  <use href="#diya" x="428" y="186" transform="translate(0 0) scale(1)"/>
+  <text x="490" y="205" fill="#FFD487" font-size="21" font-weight="800" font-family="'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif">Referee Agent</text>
+  <text x="490" y="228" fill="#C9BBDA" font-size="14.5">Watches every fix report.</text>
+  <text x="490" y="248" fill="#C9BBDA" font-size="14.5">Refuses to sign off until Red</text>
+  <text x="490" y="266" fill="#C9BBDA" font-size="14.5">can no longer break the fix.</text>
+
+  <!-- red -->
+  <rect x="80" y="400" width="290" height="150" rx="14" fill="#2A1B47" stroke="#FF5A54" stroke-width="2.5"/>
+  <use href="#diya" x="98" y="416"/>
+  <text x="160" y="435" fill="#FF918C" font-size="21" font-weight="800" font-family="'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif">Red Agent</text>
+  <text x="160" y="458" fill="#C9BBDA" font-size="14.5">Crawls the app, exploits SQL</text>
+  <text x="160" y="478" fill="#C9BBDA" font-size="14.5">injection, XSS and IDOR.</text>
+  <text x="160" y="506" fill="#C9BBDA" font-size="14.5">Retests every fix, and tries</text>
+  <text x="160" y="526" fill="#C9BBDA" font-size="14.5">smarter payloads each round.</text>
+
+  <!-- blue -->
+  <rect x="730" y="400" width="290" height="150" rx="14" fill="#2A1B47" stroke="#5B9BFF" stroke-width="2.5"/>
+  <use href="#diya" x="748" y="416"/>
+  <text x="810" y="435" fill="#93C0FF" font-size="21" font-weight="800" font-family="'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif">Blue Agent</text>
+  <text x="810" y="458" fill="#C9BBDA" font-size="14.5">Reads the audit log, detects</text>
+  <text x="810" y="478" fill="#C9BBDA" font-size="14.5">the attacks, patches the real</text>
+  <text x="810" y="498" fill="#C9BBDA" font-size="14.5">source, waits for the reload,</text>
+  <text x="810" y="518" fill="#C9BBDA" font-size="14.5">asks Red to retest.</text>
+
+  <!-- message arrows -->
+  <path d="M150 244 V400" stroke="#FBF0DC" stroke-width="2.5" fill="none" marker-end="url(#aW)"/>
+  <text x="162" y="318" fill="#FBF0DC" font-size="15.5" font-weight="700">1  scan request</text>
+  <text x="162" y="338" fill="#C9BBDA" font-size="13.5">@Red Agent scan &lt;target&gt;</text>
+
+  <path d="M370 440 H730" stroke="#FF5A54" stroke-width="2.5" fill="none" marker-end="url(#aR)"/>
+  <text x="550" y="428" fill="#FF918C" font-size="15.5" font-weight="700" text-anchor="middle">2  findings with evidence</text>
+
+  <path d="M730 505 H370" stroke="#5B9BFF" stroke-width="2.5" fill="none" marker-end="url(#aB)"/>
+  <text x="550" y="527" fill="#93C0FF" font-size="15.5" font-weight="700" text-anchor="middle">3  retest request</text>
+  <text x="550" y="546" fill="#9A8CB2" font-size="13.5" text-anchor="middle">Blue lists what it patched</text>
+
+  <path d="M880 400 L684 284" stroke="#9A8CB2" stroke-width="2" stroke-dasharray="7 6" fill="none" marker-end="url(#aM)"/>
+  <text x="826" y="338" fill="#9A8CB2" font-size="13.5">copy to Referee</text>
+
+  <path d="M330 400 L440 284" stroke="#FF5A54" stroke-width="2.5" fill="none" marker-end="url(#aR)"/>
+  <text x="376" y="374" fill="#FF918C" font-size="15.5" font-weight="700">4  retest result</text>
+
+  <path d="M640 280 L790 400" stroke="#FFB22E" stroke-width="5" fill="none" marker-end="url(#aG)"/>
+  <text x="684" y="334" fill="#FFD487" font-size="15.5" font-weight="800" text-anchor="end">5  challenge</text>
+  <text x="684" y="354" fill="#C9BBDA" font-size="13.5" text-anchor="end">the fix was bypassed</text>
+
+  <path d="M410 205 H290" stroke="#FFB22E" stroke-width="2.5" fill="none" marker-end="url(#aG)"/>
+  <text x="350" y="192" fill="#FFD487" font-size="15.5" font-weight="700" text-anchor="middle">6  verdict</text>
+
+  <!-- test app -->
+  <rect x="300" y="650" width="470" height="190" rx="16" fill="#1D1233" stroke="#FBF0DC" stroke-opacity=".45" stroke-width="2"/>
+  <text x="326" y="684" fill="#FBF0DC" font-size="20" font-weight="800" font-family="'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif">Test app: Flask, localhost only</text>
+  <text x="326" y="712" fill="#C9BBDA" font-size="15">/search  SQL injection (CWE-89)</text>
+  <text x="326" y="734" fill="#C9BBDA" font-size="15">/greet  reflected XSS (CWE-79)</text>
+  <text x="326" y="756" fill="#C9BBDA" font-size="15">/api/invoices/N  broken access control (CWE-639)</text>
+  <text x="326" y="786" fill="#C9BBDA" font-size="15">Every request goes to an audit log (access.jsonl)</text>
+  <text x="326" y="808" fill="#C9BBDA" font-size="15">Hot-reloads when Blue edits the source file</text>
+
+  <path d="M200 550 C200 620 260 660 300 690" stroke="#FF5A54" stroke-width="2.5" fill="none" marker-end="url(#aR)"/>
+  <text x="60" y="606" fill="#FF918C" font-size="14.5" font-weight="700">attacks, loopback</text>
+  <text x="60" y="625" fill="#FF918C" font-size="14.5" font-weight="700">only (enforced</text>
+  <text x="60" y="644" fill="#FF918C" font-size="14.5" font-weight="700">in code)</text>
+
+  <path d="M880 550 C880 620 820 660 770 690" stroke="#5B9BFF" stroke-width="2.5" fill="none" marker-end="url(#aB)"/>
+  <text x="898" y="606" fill="#93C0FF" font-size="14.5" font-weight="700">reads the log,</text>
+  <text x="898" y="625" fill="#93C0FF" font-size="14.5" font-weight="700">patches the code,</text>
+  <text x="898" y="644" fill="#93C0FF" font-size="14.5" font-weight="700">app reloads</text>
+
+  <!-- Lyzr -->
+  <rect x="1090" y="360" width="470" height="150" rx="16" fill="#2A1B47" stroke="#F0489A" stroke-opacity=".8" stroke-width="2"/>
+  <text x="1116" y="394" fill="#FBF0DC" font-size="20" font-weight="800" font-family="'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif">Lyzr agent (optional)</text>
+  <text x="1116" y="422" fill="#C9BBDA" font-size="15">Writes the remediation advice that Blue</text>
+  <text x="1116" y="443" fill="#C9BBDA" font-size="15">attaches to each patch, and the executive</text>
+  <text x="1116" y="464" fill="#C9BBDA" font-size="15">summary in the Referee's report.</text>
+  <text x="1116" y="492" fill="#9A8CB2" font-size="14">Falls back to built-in text if no key is set.</text>
+  <path d="M1020 450 H1090" stroke="#F0489A" stroke-width="2.5" fill="none" stroke-dasharray="7 6"/>
+  <path d="M1020 450 L1032 444 M1020 450 L1032 456" stroke="#F0489A" stroke-width="2.5"/>
+  <path d="M1090 450 L1078 444 M1090 450 L1078 456" stroke="#F0489A" stroke-width="2.5"/>
+
+  <!-- dashboard -->
+  <rect x="1090" y="600" width="470" height="240" rx="16" fill="#1D1233" stroke="#FFB22E" stroke-opacity=".6" stroke-width="2"/>
+  <text x="1116" y="634" fill="#FFD487" font-size="20" font-weight="800" font-family="'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif">Live dashboard: Flask and Server-Sent Events</text>
+  <text x="1116" y="664" fill="#C9BBDA" font-size="15">Every message and step is drawn as it happens:</text>
+  <text x="1116" y="688" fill="#C9BBDA" font-size="15">swimlane arrows, one lamp per issue, code diffs.</text>
+  <text x="1116" y="716" fill="#C9BBDA" font-size="15">Replay controls: play, pause, step, jump, speed.</text>
+  <text x="1116" y="740" fill="#C9BBDA" font-size="15">Try it yourself: fire an attack, run the agents,</text>
+  <text x="1116" y="764" fill="#C9BBDA" font-size="15">fire it again and watch the patch stop it.</text>
+  <text x="1116" y="800" fill="#9A8CB2" font-size="14">Works without Band: the Run simulation button</text>
+  <text x="1116" y="820" fill="#9A8CB2" font-size="14">uses the same agents over a local transport.</text>
+  <path d="M1020 540 C1060 580 1060 600 1090 640" stroke="#9A8CB2" stroke-width="2" stroke-dasharray="7 6" fill="none" marker-end="url(#aM)"/>
+  <text x="1068" y="572" fill="#9A8CB2" font-size="13.5">events</text>
+
+  <!-- legend -->
+  <g font-size="14" fill="#C9BBDA">
+    <path d="M830 680 h40" stroke="#FBF0DC" stroke-width="2.5"/><text x="880" y="685">Band message</text>
+    <path d="M830 706 h40" stroke="#9A8CB2" stroke-width="2" stroke-dasharray="7 6"/><text x="880" y="711">copy or event</text>
+    <path d="M830 732 h40" stroke="#FFB22E" stroke-width="5"/><text x="880" y="737">Referee challenge</text>
+  </g>
+</svg>
