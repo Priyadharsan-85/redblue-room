@@ -1,0 +1,798 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Red/Blue Room | Diwali Festiverse</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 52'%3E%3Cpath fill='%23FFB22E' d='M24 3c4 6 9 10 9 17a9 9 0 0 1-18 0c0-4 2-7 4-9 1 3 2 4 3.5 4 .5-4-1-8 1.5-12z'/%3E%3Cpath fill='%23FF7A1A' d='M3 31h42c0 11-9 19-21 19S3 42 3 31z'/%3E%3C/svg%3E">
+<style>
+  /* Diwali night: the three agents are diyas that light up when they act. Gold is reserved for light and for the one primary button. */
+  :root{
+    --night:#140B24; --dusk:#1D1233; --dusk-2:#2A1B47; --line:rgba(255,205,130,.16); --line-2:rgba(255,205,130,.3);
+    --ivory:#FBF0DC; --mist:#C9BBDA; --haze:#9A8CB2;
+    --gold:#FFB22E; --gold-l:#FFD487; --saffron:#FF7A1A; --pink:#F0489A;
+    --red:#FF5A54; --red-d:#FF918C; --blue:#5B9BFF; --blue-d:#93C0FF; --ref:#FFB22E; --ref-d:#FFD487;
+    --ok:#5BD49A; --ok-t:rgba(91,212,154,.14); --bad:#FF6B63; --bad-t:rgba(255,107,99,.15);
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+    --sans:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"SF Pro Text","Helvetica Neue",Roboto,sans-serif;
+    --code:ui-monospace,"Cascadia Mono","SF Mono",Consolas,"Liberation Mono",monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;display:flex;flex-direction:column;color:var(--ivory);font:15px/1.5 var(--sans);-webkit-font-smoothing:antialiased;
+    background:radial-gradient(1100px 520px at 88% -8%,rgba(255,122,26,.13),transparent 62%),radial-gradient(900px 500px at -8% 108%,rgba(240,72,154,.09),transparent 60%),var(--night)}
+  body.captions{padding-bottom:92px}
+  [hidden]{display:none !important}
+  button{font:inherit;color:inherit}
+  :focus-visible{outline:3px solid var(--gold-l);outline-offset:2px;border-radius:4px}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  code{font-family:var(--code);font-size:.9em;background:rgba(255,240,220,.09);padding:2px 6px;border-radius:4px}
+
+  /* ---------- top bar ---------- */
+  .top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;padding:12px 26px;background:var(--dusk)}
+  .brand{display:flex;align-items:center;gap:14px}
+  .brand .diya{width:40px;height:43px;flex:none}
+  .brand h1{margin:0;font:800 25px/1.05 var(--serif);letter-spacing:-.01em}
+  .brand p{margin:3px 0 0;color:var(--mist);font-size:13.5px}
+  .pill{display:inline-block;margin-left:10px;padding:2px 10px;border:1px solid var(--line-2);border-radius:999px;color:var(--gold-l);font:650 12.5px var(--sans);vertical-align:2px}
+  .grow{flex:1}
+  .appstate{font-size:13px;color:var(--mist)}
+  .appstate i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--haze);margin-right:6px}
+  .appstate.up i{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+  .caseid{font-size:13px;color:var(--haze)}
+  .chip{display:inline-flex;align-items:center;padding:5px 13px;border-radius:999px;font-size:13px;font-weight:700;background:rgba(255,240,220,.1);color:var(--mist)}
+  .chip.run{background:rgba(91,155,255,.18);color:var(--blue-d)} .chip.ok{background:var(--ok-t);color:var(--ok)} .chip.bad{background:var(--bad-t);color:var(--bad)}
+  .btn{border:1.5px solid var(--line-2);background:transparent;padding:8px 16px;border-radius:9px;font-weight:650;cursor:pointer;color:var(--ivory)}
+  .btn:hover:not(:disabled){background:rgba(255,240,220,.09);border-color:var(--gold-l)}
+  .btn.primary{background:var(--gold);border-color:var(--gold);color:#2A1500;box-shadow:0 0 0 0 rgba(255,178,46,.5)}
+  .btn.primary:hover:not(:disabled){background:var(--gold-l);border-color:var(--gold-l)}
+  .btn.primary.nudge{animation:ping 1.8s ease-out 3}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .btn[aria-pressed="true"]{background:rgba(255,178,46,.16);border-color:var(--gold);color:var(--gold-l)}
+  .rangoli{height:12px;flex:none;opacity:.9;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='12' viewBox='0 0 28 12'%3E%3Cpath d='M14 1l5 5-5 5-5-5z' fill='%23FFB22E'/%3E%3Ccircle cx='2' cy='6' r='1.6' fill='%23F0489A'/%3E%3Ccircle cx='26' cy='6' r='1.6' fill='%23F0489A'/%3E%3Cpath d='M5 6h3M20 6h3' stroke='%23FF7A1A' stroke-width='1.2'/%3E%3C/svg%3E") repeat-x center/28px 12px}
+
+  /* ---------- layout ---------- */
+  main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 430px}
+  .stagecol{display:flex;flex-direction:column;min-height:0;min-width:0}
+  .diagram-wrap{flex:1;min-height:0;overflow:auto;position:relative}
+  aside{overflow:auto;padding:0 0 40px;background:var(--dusk);border-left:1px solid var(--line)}
+  .notice{margin:14px 26px 0;padding:11px 14px;border-radius:9px;background:var(--bad-t);color:#FFB3AE;font-weight:600}
+
+  /* ---------- the diagram: the protocol, drawn live ---------- */
+  .lanes{min-width:780px;min-height:100%;display:flex;flex-direction:column}
+  .heads{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:9% 30% 31% 30%;background:var(--night);border-bottom:1px solid var(--line)}
+  .head{display:flex;gap:11px;padding:14px 12px 12px;align-items:flex-start;min-width:0;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-1px;transition:background .2s}
+  .head:hover{background:rgba(255,240,220,.04)}
+  .head.red{--bowl:var(--red)} .head.blue{--bowl:var(--blue)} .head.referee{--bowl:var(--ref)}
+  .head.spot.red{border-bottom-color:var(--red)} .head.spot.blue{border-bottom-color:var(--blue)} .head.spot.referee{border-bottom-color:var(--ref)}
+  .head .diya{width:38px;height:41px;flex:none;margin-top:1px}
+  .head b{display:block;font:800 17px/1.2 var(--serif)}
+  .head small{display:block;color:var(--mist);font-size:13px}
+  .head .live{display:block;margin-top:5px;font-style:normal;font-size:12.5px;color:var(--haze);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .head.red .live.on{color:var(--red-d)} .head.blue .live.on{color:var(--blue-d)} .head.referee .live.on{color:var(--ref-d)}
+  .head .textcol{min-width:0}
+  .head.you{padding-left:0;justify-content:center;color:var(--haze);font-size:13px;font-weight:650;cursor:default;align-items:center}
+  .head.you:hover{background:none}
+
+  .rows{position:relative;flex:1;padding:10px 0 24px}
+  .band{position:absolute;top:0;bottom:0;pointer-events:none}
+  .band.red{left:9%;width:30%;background:linear-gradient(90deg,rgba(255,90,84,.10),rgba(255,90,84,.04))}
+  .band.referee{left:39%;width:31%;background:linear-gradient(90deg,rgba(255,178,46,.07),rgba(255,178,46,.03))}
+  .band.blue{left:70%;width:30%;background:linear-gradient(90deg,rgba(91,155,255,.04),rgba(91,155,255,.11))}
+  .life{position:absolute;top:0;bottom:0;border-left:1.5px dashed rgba(255,225,180,.16);pointer-events:none}
+  .empty{position:relative;padding:64px 36px;max-width:600px;margin:0 auto;text-align:center}
+  .empty h2{margin:0 0 10px;font:800 26px/1.2 var(--serif)}
+  .empty p{margin:0 0 10px;color:var(--mist)}
+
+  .turn,.act{transition:opacity .25s}
+  .turn.dim,.act.dim{opacity:.14}
+  .turn{position:relative}
+  .stage{position:relative;height:92px}
+  .arrow{position:absolute;top:52px;height:2px;--col:var(--ivory)}
+  .arrow .line{position:absolute;inset:0;background:var(--col);box-shadow:0 0 10px var(--col)}
+  .arrow .head-tip{position:absolute;top:-5px;border:6px solid transparent}
+  .arrow.ltr .head-tip{right:-1px;border-left:11px solid var(--col);border-right:0}
+  .arrow.rtl .head-tip{left:-1px;border-right:11px solid var(--col);border-left:0}
+  .arrow.red{--col:var(--red)} .arrow.blue{--col:var(--blue)} .arrow.referee{--col:var(--ref)}
+  .arrow.strong{height:4px;top:51px}
+  .arrow.strong .head-tip{top:-8px;border-width:10px 0 10px 16px;border-color:transparent transparent transparent var(--col)}
+  .arrow.strong.rtl .head-tip{border-width:10px 16px 10px 0;border-color:transparent var(--col) transparent transparent}
+  .arrow.copy{top:72px;height:0;border-top:2px dashed var(--col);opacity:.75}
+  .arrow.copy .line{display:none}
+  .arrow.copy .head-tip{top:-6px}
+  .arrow.draw{animation:draw .6s cubic-bezier(.3,.7,.2,1) both}
+  .arrow.draw.rtl{animation-name:draw-rtl}
+  .tag{position:absolute;top:10px;text-align:center;padding:0 10px;pointer-events:none}
+  .tag b{display:block;font-size:15px;font-weight:750}
+  .tag span{display:block;font-size:13px;color:var(--mist)}
+  .tag.red b{color:var(--red-d)} .tag.blue b{color:var(--blue-d)} .tag.referee b{color:var(--ref-d)} .tag.human b{color:var(--ivory)}
+  .tag.draw{animation:fade .5s .25s both}
+  .copytag{position:absolute;top:76px;font-size:12px;color:var(--haze);pointer-events:none;transform:translateX(-50%)}
+  .hit{position:absolute;inset:4px 0 0;background:none;border:0;cursor:pointer;border-radius:6px}
+  .hit:hover{background:rgba(255,240,220,.05)}
+  .detail{margin:0 4% 14px 9%;padding:14px 16px;background:var(--dusk-2);border-left:4px solid var(--col,var(--ivory));border-radius:0 9px 9px 0;font-size:14px}
+  .detail p{margin:0 0 6px;white-space:pre-wrap;overflow-wrap:anywhere}
+  .detail summary{cursor:pointer;color:var(--mist);font-size:13px;margin-top:8px}
+  .detail pre{margin:8px 0 0;max-height:260px;overflow:auto;background:rgba(0,0,0,.28);padding:10px 12px;border-radius:7px;font:12px/1.5 var(--code)}
+  .turn.red{--col:var(--red)} .turn.blue{--col:var(--blue)} .turn.referee{--col:var(--ref)} .turn.human{--col:var(--ivory)}
+
+  .act{display:grid;grid-template-columns:9% 30% 31% 30%;position:relative;padding:4px 0}
+  .note{grid-row:1;margin:0 14px;padding:6px 0 6px 11px;border-left:3px solid var(--col);font-size:13px;color:var(--mist)}
+  .note.red{grid-column:2;--col:var(--red)} .note.referee{grid-column:3;--col:var(--ref)} .note.blue{grid-column:4;--col:var(--blue)}
+  .note ul{list-style:none;margin:0;padding:0} .note li{padding:1px 0;overflow-wrap:anywhere}
+  .note .more{display:block;margin:0 0 3px;padding:0;border:0;background:none;color:var(--haze);font-size:12.5px;text-decoration:underline;cursor:pointer}
+  .note li.bad{color:#FFA39D;font-weight:650}
+
+  @keyframes draw{from{clip-path:inset(-12px 100% -12px 0)}to{clip-path:inset(-12px 0 -12px 0)}}
+  @keyframes draw-rtl{from{clip-path:inset(-12px 0 -12px 100%)}to{clip-path:inset(-12px 0 -12px 0)}}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  @keyframes ping{0%{box-shadow:0 0 0 0 rgba(255,178,46,.6)}100%{box-shadow:0 0 0 16px rgba(255,178,46,0)}}
+  @keyframes flick{0%,100%{transform:scale(1,1) rotate(0)}30%{transform:scale(.93,1.07) rotate(-2.5deg)}62%{transform:scale(1.05,.95) rotate(2.5deg)}}
+
+  /* ---------- diyas ---------- */
+  .diya .bowl{fill:var(--bowl,var(--saffron))}
+  .diya .lip{fill:none;stroke:rgba(0,0,0,.28);stroke-width:1.5}
+  .diya .wick{fill:none;stroke:#5B3B2E;stroke-width:3;stroke-linecap:round}
+  .diya .flame{fill:#FFB22E;opacity:0;transform-box:fill-box;transform-origin:50% 100%}
+  .diya .core{fill:#FFF3C4;opacity:0;transform-box:fill-box;transform-origin:50% 100%}
+  .head.lit .diya,.brand .diya,.lamp.ok .diya{filter:drop-shadow(0 0 9px rgba(255,178,46,.8))}
+  .head.lit .flame,.head.lit .core,.brand .flame,.brand .core,.lamp.ok .flame,.lamp.ok .core,.lamp.bad .flame{opacity:1;animation:flick 1.35s ease-in-out infinite}
+  .lamp.bad .flame{fill:var(--bad)}
+
+  /* ---------- transport (replay) ---------- */
+  .transport{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:9px 18px;background:var(--dusk);border-top:1px solid var(--line)}
+  .tctl{display:flex;gap:6px}
+  .tbtn{min-width:74px;padding:6px 12px;border-radius:8px;border:1.5px solid var(--line-2);background:transparent;font-weight:650;font-size:14px;cursor:pointer}
+  .tbtn:hover:not(:disabled){background:rgba(255,240,220,.09);border-color:var(--gold-l)}
+  .tbtn.main{background:rgba(255,178,46,.16);border-color:var(--gold);color:var(--gold-l);min-width:84px}
+  .tbtn:disabled{opacity:.35;cursor:not-allowed}
+  .track{flex:1;min-width:140px;display:flex;align-items:center;gap:7px;overflow-x:auto;padding:5px 3px}
+  .track .none{margin:0;color:var(--haze);font-size:13px}
+  .tick{--c:var(--ivory);flex:none;width:18px;height:18px;border-radius:50%;border:2px solid var(--c);background:transparent;cursor:pointer;padding:0}
+  .tick.red{--c:var(--red)} .tick.blue{--c:var(--blue)} .tick.referee{--c:var(--ref)}
+  .tick.seen{background:var(--c)} .tick.now{box-shadow:0 0 0 3px rgba(255,240,220,.45)}
+  .tick:hover{transform:scale(1.2)}
+  .stepno{font-size:13px;color:var(--mist);white-space:nowrap}
+  .speed{display:flex;gap:4px;align-items:center;font-size:13px;color:var(--mist)}
+  .speed button{padding:3px 9px;border-radius:7px;border:1px solid var(--line-2);background:transparent;cursor:pointer;font-size:13px}
+  .speed button[aria-pressed="true"]{background:rgba(255,178,46,.18);border-color:var(--gold);color:var(--gold-l)}
+
+  /* ---------- right column ---------- */
+  .tabs{display:flex;gap:4px;padding:14px 22px 0;position:sticky;top:0;z-index:4;background:var(--dusk);border-bottom:1px solid var(--line)}
+  .tab{padding:9px 16px;border:0;border-bottom:3px solid transparent;background:none;font-weight:700;color:var(--mist);cursor:pointer;margin-bottom:-1px}
+  .tab[aria-selected="true"]{color:var(--gold-l);border-bottom-color:var(--gold)}
+  .pane{padding:22px 24px}
+  aside h2{margin:0 0 10px;font:800 18px/1.2 var(--serif)}
+  aside section{margin-bottom:32px}
+  .verdict .word{font:800 44px/1.05 var(--serif);margin:0 0 6px;cursor:default}
+  .verdict.ok .word{color:var(--ok);cursor:pointer;text-shadow:0 0 22px rgba(91,212,154,.45)}
+  .verdict.bad .word{color:var(--bad)} .verdict.wait .word{color:var(--haze);font-size:28px}
+  .verdict p{margin:0 0 8px;color:var(--mist)}
+  .verdict .facts{margin:12px 0 0;padding:12px 0 0;border-top:1px solid var(--line);font-size:14px}
+  .verdict .facts div{padding:2px 0}
+  .lamps{display:flex;flex-wrap:wrap;gap:6px 10px;margin:8px 0 10px}
+  .lamp{display:flex;flex-direction:column;align-items:center;gap:3px;width:92px;padding:6px 2px;background:none;border:1px solid transparent;border-radius:10px;cursor:pointer;color:var(--mist);font-size:12.5px;line-height:1.25;text-align:center}
+  .lamp:hover{border-color:var(--line-2)} .lamp.sel{border-color:var(--gold);background:rgba(255,178,46,.08)}
+  .lamp .diya{width:42px;height:45px;--bowl:var(--saffron)}
+  .lamp:not(.ok):not(.bad) .diya{--bowl:#5A4A78}
+  .lamp.ok{color:var(--ok)} .lamp.bad{color:var(--bad)}
+  .issue{padding:0 0 18px;margin:0 0 18px;border-bottom:1px solid var(--line);border-radius:6px}
+  .issue:last-child{border-bottom:0;margin-bottom:0}
+  .issue.sel{background:rgba(255,178,46,.06);box-shadow:-10px 0 0 rgba(255,178,46,.06),10px 0 0 rgba(255,178,46,.06)}
+  .ihead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;width:100%;padding:0;border:0;background:none;text-align:left;cursor:pointer}
+  .issue h3{margin:0;font-size:16px;font-weight:750}
+  .sev{font-size:13px;font-weight:750}
+  .sev.critical{color:var(--bad)} .sev.high{color:var(--saffron)} .sev.medium{color:var(--gold-l)}
+  .where{margin:2px 0 10px;color:var(--mist);font-size:13.5px}
+  .steps{list-style:none;margin:0;padding:0}
+  .steps li{position:relative;display:flex;gap:10px;padding:0 0 11px 0}
+  .steps li:not(:last-child)::before{content:"";position:absolute;left:8px;top:20px;bottom:2px;width:2px;background:var(--line-2)}
+  .dot{flex:none;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:800;color:#1B0F2C;margin-top:2px}
+  .dot.red{background:var(--red)} .dot.blue{background:var(--blue)} .dot.referee{background:var(--ref)} .dot.ok{background:var(--ok)} .dot.bad{background:var(--bad)}
+  .steps b{display:block;font-size:14px;font-weight:650;line-height:1.35}
+  .steps small{display:block;color:var(--haze);font-size:12.5px;line-height:1.4;overflow-wrap:anywhere}
+  .outcome{margin:2px 0 0;font-weight:750;font-size:14px}
+  .outcome.ok{color:var(--ok)} .outcome.bad{color:var(--bad)} .outcome.open{color:var(--haze);font-weight:600}
+  .patch{margin:0 0 10px;border:1px solid var(--line);border-radius:9px;background:rgba(0,0,0,.18)}
+  .patch summary{cursor:pointer;padding:10px 12px;list-style:none}
+  .patch summary::-webkit-details-marker{display:none}
+  .patch summary b{display:block;font-size:14px}
+  .patch summary span{color:var(--haze);font-size:12.5px}
+  .patch[open] summary{border-bottom:1px solid var(--line)}
+  pre.diff{margin:0;padding:10px 12px;overflow:auto;max-height:280px;font:12px/1.55 var(--code)}
+  pre.diff .add{color:#8CF0BD;background:var(--ok-t);display:block} pre.diff .del{color:#FFABA5;background:var(--bad-t);display:block}
+  pre.diff .hunk{color:var(--blue-d);display:block} pre.diff span{display:block}
+  .patch .why{margin:0;padding:10px 12px;color:var(--mist);font-size:13px;border-top:1px solid var(--line)}
+  .none{color:var(--haze);margin:0}
+
+  /* ---------- try it yourself ---------- */
+  .hint{margin:0 0 14px;color:var(--mist)}
+  .presets{display:grid;gap:10px;margin:0 0 18px}
+  .pgroup b{display:block;margin:0 0 5px;font-size:13px;color:var(--gold-l);font-weight:700}
+  .chips{display:flex;flex-wrap:wrap;gap:7px}
+  .pchip{padding:7px 12px;border-radius:999px;border:1.5px solid var(--line-2);background:transparent;cursor:pointer;font-size:13.5px;font-weight:600}
+  .pchip:hover:not(:disabled){background:rgba(255,178,46,.14);border-color:var(--gold)}
+  .pchip:disabled{opacity:.4;cursor:not-allowed}
+  .pform{display:grid;grid-template-columns:auto 1fr auto;gap:8px;margin:0 0 18px}
+  .pform select,.pform input{min-width:0;padding:8px 10px;border-radius:8px;border:1.5px solid var(--line-2);background:rgba(0,0,0,.25);color:var(--ivory);font:14px var(--code)}
+  .pform select{font-family:var(--sans)}
+  .presult{padding:14px 16px;border-radius:11px;border:1.5px solid var(--line-2);background:rgba(0,0,0,.2);margin:0 0 18px}
+  .presult.worked{border-color:var(--bad);background:var(--bad-t)} .presult.safe{border-color:var(--ok);background:var(--ok-t)}
+  .presult .ph{font:800 22px/1.2 var(--serif)} .presult.worked .ph{color:#FF9D97} .presult.safe .ph{color:var(--ok)}
+  .presult .badge{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:999px;font-size:12px;font-weight:700;background:rgba(255,240,220,.12);color:var(--mist);vertical-align:3px}
+  .presult .badge.patched{background:rgba(91,212,154,.2);color:var(--ok)}
+  .presult p{margin:8px 0}
+  .presult .req{display:block;margin:8px 0 2px;overflow-wrap:anywhere}
+  .presult small{color:var(--haze)}
+  .presult summary{cursor:pointer;color:var(--mist);font-size:13px;margin-top:6px}
+  .presult pre{margin:8px 0 0;max-height:200px;overflow:auto;background:rgba(0,0,0,.3);padding:10px;border-radius:7px;font:12px/1.5 var(--code);white-space:pre-wrap;overflow-wrap:anywhere}
+  .history{list-style:none;margin:0;padding:0;font-size:13.5px}
+  .history li{display:flex;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);color:var(--mist)}
+  .history .r{flex:none;width:92px;font-weight:700} .history .r.worked{color:var(--bad)} .history .r.safe{color:var(--ok)}
+
+  #fx{position:fixed;inset:0;width:100%;height:100%;z-index:30;pointer-events:none}
+  .caption{display:none;position:fixed;left:0;right:0;bottom:0;z-index:20;padding:20px 32px;background:#0B0615;border-top:3px solid var(--gold);color:var(--ivory);font:600 23px/1.35 var(--sans);min-height:92px;align-items:center}
+  body.captions .caption{display:flex}
+
+  @media (max-width:1100px){
+    body{height:auto;display:block} main{display:block}
+    .diagram-wrap{max-height:70vh} aside{border-left:0;border-top:1px solid var(--line)}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .arrow.draw,.tag.draw,.btn.primary.nudge{animation:none}
+    .head.lit .flame,.head.lit .core,.brand .flame,.brand .core,.lamp.ok .flame,.lamp.ok .core,.lamp.bad .flame{animation:none}
+    .turn,.act{transition:none}
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span id="logo"></span>
+    <div><h1>Red/Blue Room<span class="pill">Diwali Festiverse, Security track</span></h1><p>Three agents attack, defend and referee a test app.</p></div></div>
+  <div class="grow"></div>
+  <span id="appstate" class="appstate"><i></i><span>Checking the test app...</span></span>
+  <span id="caseid" class="caseid"></span>
+  <span id="chip" class="chip" role="status" aria-live="polite">Idle</span>
+  <button id="run" class="btn primary" title="Runs the same three agents locally. No Band account needed.">Run simulation</button>
+  <button id="reset" class="btn" title="Put the vulnerable code back and clear the screen">Reset test app</button>
+  <button id="capbtn" class="btn" aria-pressed="false" title="Plain-language subtitles for screen recordings (key: c)">Captions</button>
+</header>
+<div class="rangoli" aria-hidden="true"></div>
+
+<main>
+  <section class="stagecol">
+    <div class="diagram-wrap" id="wrap">
+      <div id="notice" class="notice" role="alert" hidden></div>
+      <div class="lanes" id="lanes">
+        <div class="heads">
+          <div class="head you">You</div>
+          <div class="head red" data-role="red" role="button" tabindex="0" aria-pressed="false" title="Spotlight Red's messages"><span class="mk"></span><div class="textcol"><b>Red Agent</b><small>Attacks the app</small><em class="live" id="live-red">Waiting</em></div></div>
+          <div class="head referee" data-role="referee" role="button" tabindex="0" aria-pressed="false" title="Spotlight the Referee's messages"><span class="mk"></span><div class="textcol"><b>Referee Agent</b><small>Checks every fix</small><em class="live" id="live-referee">Waiting</em></div></div>
+          <div class="head blue" data-role="blue" role="button" tabindex="0" aria-pressed="false" title="Spotlight Blue's messages"><span class="mk"></span><div class="textcol"><b>Blue Agent</b><small>Detects and patches</small><em class="live" id="live-blue">Waiting</em></div></div>
+        </div>
+        <div class="rows" id="rows">
+          <i class="band red"></i><i class="band referee"></i><i class="band blue"></i>
+          <i class="life" style="left:4.5%"></i><i class="life" style="left:24%"></i><i class="life" style="left:54.5%"></i><i class="life" style="left:85%"></i>
+          <div class="empty" id="empty">
+            <h2>Three unlit diyas</h2>
+            <p>Press <b>Run simulation</b>. Each agent's diya lights up when it acts, and every message between them is drawn as an arrow.</p>
+            <p>In a Band room, send <code>@Red Agent scan http://127.0.0.1:5050</code></p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="transport" id="transport">
+      <div class="tctl">
+        <button class="tbtn" id="t-back" title="Back one message (left arrow)">Back</button>
+        <button class="tbtn main" id="t-play" title="Play or pause (space)">Play</button>
+        <button class="tbtn" id="t-step" title="Forward one message (right arrow)">Step</button>
+      </div>
+      <div class="track" id="track"><p class="none">The run appears here. Click a dot to jump to that message.</p></div>
+      <span class="stepno" id="stepno"></span>
+      <div class="speed" role="group" aria-label="Replay speed">Speed
+        <button data-spd="0.5" aria-pressed="false">0.5x</button><button data-spd="1" aria-pressed="true">1x</button><button data-spd="2" aria-pressed="false">2x</button>
+      </div>
+    </div>
+  </section>
+
+  <aside>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="tab-results" aria-selected="true" aria-controls="pane-results">Results</button>
+      <button class="tab" role="tab" id="tab-try" aria-selected="false" aria-controls="pane-try">Try it yourself</button>
+    </div>
+    <div class="pane" id="pane-results" role="tabpanel">
+      <section class="verdict wait" id="verdict"><h2>Verdict</h2><p class="word">Waiting for a scan</p></section>
+      <section><h2>Issues found</h2><div id="issues"><p class="none">Red has not reported anything yet.</p></div></section>
+      <section><h2>Code changes</h2><div id="patches"><p class="none">Blue has not changed any code yet.</p></div></section>
+    </div>
+    <div class="pane" id="pane-try" role="tabpanel" hidden>
+      <h2>Attack the test app yourself</h2>
+      <p class="hint">Pick an attack and fire it at the real test app. Then run the simulation and fire the same attack again to see Blue's patch stop it.</p>
+      <div class="presets" id="presets"></div>
+      <form class="pform" id="pform" autocomplete="off">
+        <select id="pkind" aria-label="Where to send it"><option value="search">Search box</option><option value="greet">Greeting</option><option value="invoice">Invoice number</option></select>
+        <input id="pval" aria-label="Your payload" placeholder="Type your own payload" maxlength="200">
+        <button class="btn primary" id="pfire" type="submit">Fire</button>
+      </form>
+      <div id="presult"></div>
+      <h2>Your attempts</h2>
+      <ul class="history" id="history"><li>Nothing fired yet.</li></ul>
+    </div>
+  </aside>
+</main>
+<canvas id="fx" aria-hidden="true"></canvas>
+<div class="caption" id="caption" aria-live="polite">Press Run simulation to start.</div>
+
+<script>
+const GEO = {human:4.5, red:24, referee:54.5, blue:85};
+const NAME = {human:'You', red:'Red Agent', referee:'Referee Agent', blue:'Blue Agent'};
+const LABEL = {scan_request:'Scan request', findings:'Findings', retest_request:'Retest request',
+               retest_result:'Retest result', challenge:'Challenge', final_report:'Final report'};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
+const REDUCED = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const QS = new URLSearchParams(location.search);
+
+const diya = () => `<svg class="diya" viewBox="0 0 48 52" aria-hidden="true"><path class="flame" d="M24 3c4 6 9 10 9 17a9 9 0 0 1-18 0c0-4 2-7 4-9 1 3 2 4 3.5 4 .5-4-1-8 1.5-12z"/><path class="core" d="M24 20c2 2 3.5 3.5 3.5 6a3.5 3.5 0 0 1-7 0c0-2 1.5-3.5 3.5-6z"/><path class="bowl" d="M3 31h42c0 11-9 19-21 19S3 42 3 31z"/><path class="lip" d="M3 31h42"/><path class="wick" d="M24 25.5v5.5"/></svg>`;
+$('logo').innerHTML = diya();
+document.querySelectorAll('.head .mk').forEach(m => m.outerHTML = diya());
+
+let S, live = false;
+function fresh(){ S = {rows:[], issues:{}, order:[], patches:[], verdict:null, caseId:null, round:0, error:null, running:false, sel:null, spot:null}; S.last = null; }
+fresh();
+setTimeout(() => live = true, 700);   // events that arrive right after connecting are history: no animation
+
+/* ------------------------------------------------------------------ diagram */
+function gist(r){
+  const b = r.body || {};
+  switch(r.type){
+    case 'scan_request': return b.target || '';
+    case 'findings': return `${(b.findings||[]).length} issues found`;
+    case 'retest_request': {
+      const det = (b.detections||[]).filter(x=>x.detected).length, n = (b.detections||[]).length;
+      const pat = (b.patches||[]).filter(x=>x.applied).length;
+      return `${det} of ${n} detected, ${pat} patched`;
+    }
+    case 'retest_result': {
+      const res = b.results||[], still = res.filter(x=>x.exploited).length;
+      return still ? `${res.length-still} held, ${still} still exploitable` : (res.length === 1 ? '1 fix held' : `all ${res.length} fixes held`);
+    }
+    case 'challenge': { const n=(b.failed||[]).length; return `${n} fix ${n===1?'was':'were'} bypassed`; }
+    case 'final_report': return b.verdict === 'VERIFIED' ? 'Verified' : 'Unresolved';
+    default: return '';
+  }
+}
+const pct = n => n.toFixed(2) + '%';
+function findingIds(b){
+  const ids = new Set();
+  (b.findings||[]).forEach(x => ids.add(x.id));
+  (b.detections||[]).forEach(x => ids.add(x.finding_id));
+  (b.patches||[]).forEach(x => ids.add(x.finding_id));
+  (b.results||[]).forEach(x => ids.add(x.finding_id));
+  (b.failed||[]).forEach(x => x.finding && ids.add(x.finding.id));
+  return [...ids].filter(Boolean).join(' ');
+}
+
+function addTurn(r){
+  $('empty')?.remove();
+  const from = GEO[r.frm], to = GEO[r.to];
+  const el = document.createElement('div');
+  el.className = `turn ${r.frm}`;
+  el.dataset.inv = [r.frm, r.to, ...(r.mentions||[])].join(' ');
+  el.dataset.f = findingIds(r.body || {});
+  const left = Math.min(from,to), width = Math.abs(to-from), dir = to>from ? 'ltr' : 'rtl';
+  const strong = r.type === 'challenge' ? ' strong' : '';
+  const anim = live ? ' draw' : '';
+  let cc = '';
+  (r.mentions||[]).filter(m => m !== r.to && m !== r.frm).forEach(m => {
+    const a = GEO[m], l2 = Math.min(from,a), w2 = Math.abs(a-from), d2 = a>from ? 'ltr' : 'rtl';
+    cc += `<div class="arrow copy ${r.frm} ${d2}${anim}" style="left:${pct(l2)};width:${pct(w2)}"><i class="head-tip"></i></div>
+           <span class="copytag" style="left:${pct(l2 + w2/2)}">copy to ${NAME[m].replace(' Agent','')}</span>`;
+  });
+  const round = r.round ? `, round ${r.round}` : '';
+  el.innerHTML = `
+    <div class="stage">
+      <div class="tag ${r.frm}${anim}" style="left:${pct(left)};width:${pct(width)}"><b>${LABEL[r.type]||r.type}${r.type==='retest_request'||r.type==='retest_result'?esc(round):''}</b><span>${esc(gist(r))}</span></div>
+      <div class="arrow ${r.frm} ${dir}${strong}${anim}" style="left:${pct(left)};width:${pct(width)}"><i class="line"></i><i class="head-tip"></i></div>
+      ${cc}
+      <button class="hit" aria-expanded="false" aria-label="${esc(NAME[r.frm])} to ${esc(NAME[r.to])}: ${esc(LABEL[r.type]||r.type)}. Show details"></button>
+    </div>
+    <div class="detail" hidden>
+      <p>${fmt(r.text)}</p>
+      <details><summary>Structured message sent between the agents</summary><pre>${esc(JSON.stringify({type:r.type,to:r.to,round:r.round,body:r.body},null,2))}</pre></details>
+    </div>`;
+  const btn = el.querySelector('.hit'), detail = el.querySelector('.detail');
+  btn.addEventListener('click', () => {
+    const open = detail.hidden; detail.hidden = !open; btn.setAttribute('aria-expanded', String(open));
+  });
+  $('rows').appendChild(el);
+  S.last = {kind:'turn'};
+  focusEl(el);
+  stick();
+}
+
+function addNote(role, text, bad){
+  if(role === 'system') return;
+  $('empty')?.remove();
+  if(!(S.last && S.last.kind==='act' && S.last.role===role)){
+    const el = document.createElement('div');
+    el.className = 'act'; el.dataset.role = role; el.dataset.f = '';
+    el.innerHTML = `<div class="note ${role}"><button class="more" hidden></button><ul></ul></div>`;
+    $('rows').appendChild(el);
+    const blk = {kind:'act', role, el, ul: el.querySelector('ul'), more: el.querySelector('.more'), open:false};
+    blk.more.addEventListener('click', () => { blk.open = !blk.open; trimNote(blk); });
+    S.last = blk;
+  }
+  const li = document.createElement('li');
+  if(bad) li.className = 'bad';
+  li.textContent = text;
+  S.last.ul.appendChild(li);
+  const ids = text.match(/F-\d+/g);
+  if(ids) S.last.el.dataset.f = [...new Set((S.last.el.dataset.f + ' ' + ids.join(' ')).trim().split(' '))].join(' ');
+  trimNote(S.last); focusEl(S.last.el);
+  stick();
+}
+function trimNote(blk){
+  const items = [...blk.ul.children], hidden = items.length - 3;
+  items.forEach((li, i) => li.hidden = !blk.open && i < hidden);
+  blk.more.hidden = hidden <= 0;
+  blk.more.textContent = blk.open ? 'Show fewer steps' : `${hidden} earlier step${hidden === 1 ? '' : 's'}`;
+}
+function stick(force){
+  const w = $('wrap');
+  if(force || w.scrollHeight - w.scrollTop - w.clientHeight < 260) w.scrollTo({top:w.scrollHeight, behavior: (REDUCED || force) ? 'auto':'smooth'});
+}
+
+/* spotlight an agent / highlight one issue: everything else fades back */
+function focusEl(el){
+  const has = (list, key) => (' ' + (list||'') + ' ').includes(' ' + key + ' ');
+  let dim = false;
+  if(S.spot) dim = el.classList.contains('turn') ? !has(el.dataset.inv, S.spot) : el.dataset.role !== S.spot;
+  if(S.sel && !has(el.dataset.f, S.sel)) dim = true;
+  el.classList.toggle('dim', dim);
+}
+function applyFocus(){
+  document.querySelectorAll('#rows .turn, #rows .act').forEach(focusEl);
+  document.querySelectorAll('.head[data-role]').forEach(h => { const on = S.spot === h.dataset.role; h.classList.toggle('spot', on); h.setAttribute('aria-pressed', String(on)); });
+  document.querySelectorAll('.issue, .lamp').forEach(a => a.classList.toggle('sel', a.dataset.id === S.sel));
+}
+document.querySelectorAll('.head[data-role]').forEach(h => {
+  const go = () => { S.spot = S.spot === h.dataset.role ? null : h.dataset.role; applyFocus(); };
+  h.addEventListener('click', go);
+  h.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(); } });
+});
+function selectIssue(id){ S.sel = S.sel === id ? null : id; applyFocus(); if(S.sel) document.querySelector('.issue.sel')?.scrollIntoView({block:'nearest', behavior: REDUCED ? 'auto' : 'smooth'}); }
+
+/* an agent's diya burns for a moment each time it speaks or works */
+const burn = {};
+function light(role){
+  const h = document.querySelector(`.head[data-role="${role}"]`); if(!h) return;
+  h.classList.add('lit'); clearTimeout(burn[role]);
+  burn[role] = setTimeout(() => { if(!(S.verdict && S.verdict.verdict === 'VERIFIED')) h.classList.remove('lit'); }, 2600);
+}
+function setLive(role, text){
+  const el = $('live-'+role); if(!el) return;
+  el.textContent = text; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+  el.title = text; if(live) light(role);
+}
+
+/* ------------------------------------------------------------------- ledger */
+function issue(id){
+  if(!S.issues[id]){ S.issues[id] = {id, data:null, steps:[], outcome:null}; S.order.push(id); }
+  return S.issues[id];
+}
+function ledger(r){
+  const b = r.body || {};
+  if(r.type === 'findings') (b.findings||[]).forEach(f => { const i=issue(f.id); i.data=f;
+      i.steps.push({who:'red', mark:'R', title:'Red exploited it', sub:f.evidence}); });
+  if(r.type === 'retest_request'){
+    (b.detections||[]).forEach(x => issue(x.finding_id).steps.push({who:'blue', mark:'B',
+      title: r.round>1 ? (x.detected ? 'Blue also caught the bypass attempt' : 'Blue missed the bypass attempt')
+                       : (x.detected ? `Blue detected it with rule ${x.rule}` : 'Blue missed it'),
+      sub: x.sample || '', state: x.detected ? '' : 'bad'}));
+    (b.patches||[]).forEach(p => issue(p.finding_id).steps.push({who:'blue', mark:'B',
+      title: p.applied ? `Blue patched it: ${p.title}` : p.title, sub:`Round ${r.round}`, state: p.applied ? '' : 'bad'}));
+  }
+  if(r.type === 'retest_result') (b.results||[]).forEach(x => { const i = issue(x.finding_id);
+    i.steps.push({who:'red', mark: x.exploited ? '✕' : '✓', state: x.exploited ? 'bad' : 'ok',
+      title: `Round ${r.round}: ${x.exploited ? 'still exploitable' : 'held up'}`,
+      sub: x.exploited ? `Red got through with ${x.payload}` : x.evidence});
+    i.outcome = {ok: !x.exploited, round: r.round}; });
+  if(r.type === 'challenge') (b.failed||[]).forEach(x => issue(x.finding.id).steps.push({who:'referee', mark:'J',
+      title:'Referee challenged the fix', sub:`Bypassed with ${x.bypass_payload}`}));
+}
+const shortTitle = t => /cross-site/i.test(t||'') ? 'Script injection' : /IDOR|object-level/i.test(t||'') ? 'Broken access' : (t||'').replace(/\s*\(.*$/, '');
+function renderIssues(){
+  if(!S.order.length){ $('issues').innerHTML = '<p class="none">Red has not reported anything yet.</p>'; return; }
+  $('issues').innerHTML = S.order.map(id => { const i = S.issues[id], f = i.data || {};
+    const steps = i.steps.map(s => `<li><span class="dot ${s.state || s.who}">${s.mark}</span><div><b>${esc(s.title)}</b>${s.sub ? `<small>${esc(s.sub)}</small>`:''}</div></li>`).join('');
+    const out = i.outcome ? (i.outcome.ok ? `<p class="outcome ok">Fixed in round ${i.outcome.round}</p>` : `<p class="outcome bad">Still open after round ${i.outcome.round}</p>`)
+                          : `<p class="outcome open">Not retested yet</p>`;
+    return `<article class="issue${S.sel===id?' sel':''}" data-id="${esc(id)}"><button class="ihead" title="Highlight this issue in the diagram"><h3>${esc(f.title || id)}</h3><span class="sev ${esc(f.severity)}">${esc((f.severity||'').replace(/^./, c=>c.toUpperCase()))}</span></button>
+      <p class="where">${esc(f.endpoint || '')}, ${esc(f.cwe || '')}</p><ol class="steps">${steps}</ol>${out}</article>`; }).join('');
+}
+$('issues').addEventListener('click', e => { const a = e.target.closest('.issue'); if(a && e.target.closest('.ihead')) selectIssue(a.dataset.id); });
+function renderPatches(){
+  if(!S.patches.length){ $('patches').innerHTML = '<p class="none">Blue has not changed any code yet.</p>'; return; }
+  $('patches').innerHTML = S.patches.map((p, n) => {
+    const lines = (p.diff||'').split('\n').map(l => { const c = l.startsWith('+')&&!l.startsWith('+++') ? 'add' : l.startsWith('-')&&!l.startsWith('---') ? 'del' : l.startsWith('@@') ? 'hunk' : '';
+      return `<span class="${c}">${esc(l)}</span>`; }).join('');
+    const who = p.advice_source === 'lyzr' ? 'Advice written by a Lyzr agent' : 'Built-in advice';
+    return `<details class="patch"${n === S.patches.length-1 ? ' open':''}><summary><b>${esc(p.title)}</b><span>Issue ${esc(p.finding_id)}</span></summary>
+      <pre class="diff">${lines}</pre><p class="why">${esc(p.advice)} <i>(${who})</i></p></details>`; }).join('');
+}
+function lamps(){
+  if(!S.order.length) return '';
+  return '<div class="lamps" aria-label="One lamp per issue">' + S.order.map(id => { const i = S.issues[id];
+    const st = i.outcome ? (i.outcome.ok ? 'ok' : 'bad') : '';
+    const word = st === 'ok' ? 'Fix held' : st === 'bad' ? 'Still open' : 'Waiting';
+    return `<button class="lamp ${st}${S.sel===id?' sel':''}" data-id="${esc(id)}" title="Highlight this issue in the diagram">${diya()}<span>${esc(shortTitle(i.data && i.data.title))}</span><small>${word}</small></button>`; }).join('') + '</div>';
+}
+function renderVerdict(){
+  const v = $('verdict'), r = S.verdict, ok = r && r.verdict === 'VERIFIED';
+  const heads = document.querySelectorAll('.head[data-role]');
+  heads.forEach(h => { if(ok) h.classList.add('lit'); });
+  if(r){
+    const n = r.findings.length, fixed = r.findings.filter(x=>x.fixed).length, det = r.findings.filter(x=>x.detected).length;
+    v.className = 'verdict ' + (ok ? 'ok':'bad');
+    v.innerHTML = `<h2>Verdict</h2><p class="word" ${ok ? 'title="Click to celebrate"' : ''}>${ok ? 'Verified' : 'Unresolved'}</p>${lamps()}<p>${esc(r.summary)}</p>
+      <div class="facts"><div>Red found ${n} issues.</div><div>Blue detected ${det} of ${n}.</div><div>${fixed} of ${n} fixes held up after ${r.rounds} round${r.rounds===1?'':'s'}.</div>
+      <div>Full report: <code>reports/${esc(r.case_id)}.md</code></div></div>`;
+  } else if(S.rows.length){
+    v.className = 'verdict wait';
+    v.innerHTML = `<h2>Verdict</h2><p class="word">Round ${S.round || 1} in progress</p>${lamps()}<p>A lamp lights when its fix holds. The Referee decides once Red can no longer break the fixes.</p>`;
+  } else { v.className = 'verdict wait'; v.innerHTML = '<h2>Verdict</h2><p class="word">Waiting for a scan</p>'; }
+}
+$('verdict').addEventListener('click', e => {
+  const l = e.target.closest('.lamp'); if(l){ selectIssue(l.dataset.id); return; }
+  if(e.target.closest('.word') && S.verdict && S.verdict.verdict === 'VERIFIED') celebrate();
+});
+function renderChip(){
+  const c = $('chip'); let cls = 'chip', t = 'Idle';
+  if(S.error){ cls += ' bad'; t = 'Run failed'; }
+  else if(S.verdict){ const ok = S.verdict.verdict === 'VERIFIED'; cls += ok ? ' ok':' bad'; t = ok ? 'Verified' : 'Unresolved'; }
+  else if(S.rows.length || S.running){ cls += ' run'; t = S.round ? `Running, round ${S.round}` : 'Running'; }
+  c.className = cls; c.textContent = t;
+  $('caseid').textContent = S.caseId || '';
+}
+function renderAll(){ renderIssues(); renderPatches(); renderVerdict(); renderChip(); }
+
+/* --------------------------------------------------------------- fireworks */
+const fx = $('fx'), fctx = fx.getContext('2d'); let sparks = [], fxOn = false;
+function fit(){ fx.width = innerWidth * devicePixelRatio; fx.height = innerHeight * devicePixelRatio; }
+addEventListener('resize', fit); fit();
+function burst(x, y){
+  const cols = ['#FFB22E','#FFD487','#FF7A1A','#F0489A','#FBF0DC','#5B9BFF'];
+  const c = cols[Math.floor(Math.random()*cols.length)], c2 = cols[Math.floor(Math.random()*cols.length)];
+  for(let i = 0; i < 70; i++){
+    const a = Math.random()*Math.PI*2, s = 1.5 + Math.random()*5.2;
+    sparks.push({x, y, vx:Math.cos(a)*s, vy:Math.sin(a)*s, life:1, col: i%3 ? c : c2});
+  }
+}
+function frame(){
+  fctx.clearRect(0,0,fx.width,fx.height);
+  const k = devicePixelRatio;
+  sparks = sparks.filter(p => p.life > 0.02);
+  sparks.forEach(p => {
+    p.x += p.vx; p.y += p.vy; p.vy += .07; p.vx *= .985; p.life -= .014;
+    fctx.globalAlpha = Math.max(p.life, 0); fctx.fillStyle = p.col;
+    fctx.beginPath(); fctx.arc(p.x*k, p.y*k, 2.2*k, 0, 6.3); fctx.fill();
+  });
+  if(sparks.length) requestAnimationFrame(frame); else { fxOn = false; fctx.clearRect(0,0,fx.width,fx.height); }
+}
+function celebrate(){
+  if(REDUCED) return;
+  let n = 0; const t = setInterval(() => {
+    burst(innerWidth*(.15 + Math.random()*.7), innerHeight*(.14 + Math.random()*.3));
+    if(!fxOn){ fxOn = true; requestAnimationFrame(frame); }
+    if(++n >= 7) clearInterval(t);
+  }, 380);
+}
+
+/* ----------------------------------------------------------------- captions */
+function caption(r){
+  const b = r.body || {}; let t = '';
+  if(r.type === 'scan_request') t = 'You ask Red to scan the app. Red only accepts targets on this computer.';
+  if(r.type === 'findings') t = `Red found ${(b.findings||[]).length} weaknesses and hands Blue the evidence.`;
+  if(r.type === 'retest_request') t = r.round > 1 ? 'Blue applies a stronger fix and asks Red to try again.'
+      : 'Blue spotted the attacks in the app’s log, patched the code, and asks Red to retest. The Referee is copied in.';
+  if(r.type === 'retest_result'){ const still = (b.results||[]).filter(x=>x.exploited).length;
+      t = still ? 'Red got around a fix. The Referee has the evidence.' : 'Every fix held up against Red’s retest.'; }
+  if(r.type === 'challenge') t = 'The Referee refuses to sign off. Blue has to fix the bypass.';
+  if(r.type === 'final_report') t = b.verdict === 'VERIFIED' ? 'Verified. Every issue was detected, fixed and re-attacked.' : 'Some issues are still open and need a person to look.';
+  if(t) $('caption').textContent = t;
+}
+
+/* ------------------------------------------------------------------- events */
+function ingest(ev){
+  const d = ev.data || {};
+  if(ev.kind === 'message'){
+    const r = {frm: ev.role, to: d.to, type: d.type, round: d.round || 0, mentions: d.mentions || [], text: ev.text, body: d.body || {}};
+    S.caseId = d.case_id || S.caseId;
+    if(r.round) S.round = Math.max(S.round, r.round);
+    S.rows.push(r); addTurn(r); ledger(r); caption(r);
+    if(live) light(r.frm);
+  } else if(ev.kind === 'status'){
+    setLive(ev.role, ev.text);
+    addNote(ev.role, ev.text, /STILL EXPLOITABLE|MISSED|ERROR|NOT detected|bypass/i.test(ev.text) && !/also caught/i.test(ev.text));
+  } else if(ev.kind === 'patch'){
+    S.patches.push({title: ev.text.replace(/\s*\(.*$/, ''), finding_id: d.finding_id, diff: d.diff, advice: d.advice, advice_source: d.advice_source});
+  } else if(ev.kind === 'verdict'){
+    S.verdict = d.report;
+    if(live && d.report && d.report.verdict === 'VERIFIED') setTimeout(celebrate, 500);
+  } else if(ev.kind === 'error'){
+    S.error = ev.text; $('notice').hidden = false; $('notice').textContent = 'The simulation stopped: ' + ev.text;
+  }
+  renderAll(); applyFocus();
+}
+function clearView(){
+  const keepSel = S.sel, keepSpot = S.spot;
+  fresh(); S.sel = keepSel; S.spot = keepSpot;
+  const rows = $('rows');
+  [...rows.children].filter(n => n.classList.contains('turn') || n.classList.contains('act')).forEach(n => n.remove());
+  if(!$('empty')){
+    const e = document.createElement('div'); e.className='empty'; e.id='empty';
+    e.innerHTML = '<h2>Three unlit diyas</h2><p>Press <b>Run simulation</b>. Each agent’s diya lights up when it acts, and every message between them is drawn as an arrow.</p><p>In a Band room, send <code>@Red Agent scan http://127.0.0.1:5050</code></p>';
+    rows.appendChild(e);
+  }
+  ['red','referee','blue'].forEach(r => { const el = $('live-'+r); el.textContent = 'Waiting'; el.classList.remove('on'); document.querySelector(`.head[data-role="${r}"]`).classList.remove('lit'); clearTimeout(burn[r]); });
+  $('notice').hidden = true;
+  $('caption').textContent = 'Press Run simulation to start.';
+  renderAll(); applyFocus();
+}
+
+/* ------------------------------------------------- replay: play, pause, step, scrub */
+const PACE = Number(QS.get('pace') ?? 1);
+let ALL = [], CUR = 0, playing = true, timer = null, SPD = 1;
+const isMsg = ev => ev.kind === 'message';
+const msgIdx = () => ALL.reduce((a, ev, i) => (isMsg(ev) && a.push(i), a), []);
+const seenMsgs = () => msgIdx().filter(i => i < CUR).length;
+
+function pump(){
+  if(timer || !playing || CUR >= ALL.length){ renderTransport(); return; }
+  const ev = ALL[CUR++]; ingest(ev); renderTransport();
+  const base = ev.kind === 'message' ? 1100 : ev.kind === 'status' ? 230 : 0;
+  timer = setTimeout(() => { timer = null; pump(); }, base * PACE / SPD);
+}
+function drain(){ while(CUR < ALL.length) ingest(ALL[CUR++]); renderTransport(); }
+function onEvent(ev){
+  if(ev.kind === 'reset'){ clearTimeout(timer); timer = null; ALL = []; CUR = 0; playing = true; clearView(); renderTransport(); return; }
+  ALL.push(ev);
+  if(!playing){ renderTransport(); return; }
+  if(!live || !PACE) drain(); else pump();
+}
+function showUpTo(n){   // rebuild the view silently from the stored events
+  clearTimeout(timer); timer = null;
+  const was = live; live = false; clearView();
+  for(let i = 0; i < n; i++) ingest(ALL[i]);
+  CUR = n; live = was; renderTransport(); stick(true);
+}
+function pause(){ playing = false; clearTimeout(timer); timer = null; renderTransport(); }
+function play(){
+  if(CUR >= ALL.length && ALL.length){ showUpTo(0); }
+  playing = true; pump();
+}
+function stepForward(){
+  pause(); const was = live; live = true;
+  while(CUR < ALL.length){ const ev = ALL[CUR++]; ingest(ev); if(isMsg(ev)) break; }
+  live = was; renderTransport();
+}
+function jump(msgNo){   // msgNo = index into the messages, -1 = before the first one
+  const m = msgIdx(); pause();
+  showUpTo(msgNo < 0 ? 0 : msgNo >= m.length - 1 ? ALL.length : m[msgNo] + 1);
+}
+function renderTransport(){
+  const m = msgIdx(), seen = seenMsgs();
+  const tr = $('track');
+  if(!m.length){ tr.innerHTML = '<p class="none">The run appears here. Click a dot to jump to that message.</p>'; }
+  else {
+    tr.innerHTML = m.map((i, n) => { const ev = ALL[i], t = (ev.data || {}).type;
+      return `<button class="tick ${ev.role}${i < CUR ? ' seen':''}${n === seen-1 ? ' now':''}" data-n="${n}" title="${n+1}. ${esc(NAME[ev.role])}: ${esc(LABEL[t]||t)}" aria-label="Jump to message ${n+1}: ${esc(NAME[ev.role])}, ${esc(LABEL[t]||t)}"></button>`; }).join('');
+  }
+  $('stepno').textContent = m.length ? `Message ${seen} of ${m.length}` : '';
+  const atEnd = CUR >= ALL.length && ALL.length > 0;
+  $('t-play').textContent = !ALL.length ? 'Play' : atEnd ? 'Replay' : (playing ? 'Pause' : 'Play');
+  $('t-play').disabled = !ALL.length;
+  $('t-back').disabled = seen <= 0;
+  $('t-step').disabled = CUR >= ALL.length;
+}
+$('t-play').addEventListener('click', () => { (playing && CUR < ALL.length) ? pause() : play(); });
+$('t-back').addEventListener('click', () => jump(seenMsgs() - 2));
+$('t-step').addEventListener('click', stepForward);
+$('track').addEventListener('click', e => { const t = e.target.closest('.tick'); if(t) jump(Number(t.dataset.n)); });
+document.querySelectorAll('.speed button').forEach(b => b.addEventListener('click', () => {
+  SPD = Number(b.dataset.spd); document.querySelectorAll('.speed button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+}));
+addEventListener('keydown', e => {
+  if(e.target.closest('input,select,textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
+  if(e.key === ' ' && !e.target.closest('button,[role="button"],summary')){ e.preventDefault(); if(!$('t-play').disabled) $('t-play').click(); }
+  if(e.key === 'ArrowRight' && !$('t-step').disabled) stepForward();
+  if(e.key === 'ArrowLeft' && !$('t-back').disabled) $('t-back').click();
+  if(e.key === 'c') $('capbtn').click();
+});
+
+/* ----------------------------------------------------------------- controls */
+async function post(url, body){
+  const r = await fetch(url, {method:'POST', headers: body ? {'Content-Type':'application/json'} : {}, body: body ? JSON.stringify(body) : undefined});
+  let j = {}; try{ j = await r.json(); }catch(e){} return {ok:r.ok, j};
+}
+$('run').addEventListener('click', async () => {
+  $('notice').hidden = true; S.running = true; playing = true; syncButtons();
+  const {ok, j} = await post('/api/run');
+  if(!ok){ S.running = false; $('notice').hidden = false; $('notice').textContent = j.reason || 'Could not start the simulation.'; syncButtons(); }
+});
+$('reset').addEventListener('click', async () => {
+  const {ok, j} = await post('/api/reset-target');
+  if(!ok){ $('notice').hidden = false; $('notice').textContent = j.reason || 'Could not reset the test app.'; }
+});
+$('capbtn').addEventListener('click', () => setCaptions(!document.body.classList.contains('captions')));
+function setCaptions(on){ document.body.classList.toggle('captions', on); $('capbtn').setAttribute('aria-pressed', String(on)); }
+if(QS.get('captions') === '1') setCaptions(true);
+
+let appUp = false;
+function syncButtons(){
+  $('run').disabled = S.running; $('reset').disabled = S.running;
+  document.querySelectorAll('.pchip,#pfire').forEach(b => b.disabled = S.running || !appUp);
+  renderChip();
+}
+async function poll(){
+  try{
+    const s = await (await fetch('/api/status')).json();
+    S.running = s.running; appUp = s.target.up; syncButtons();
+    const el = $('appstate'); el.className = 'appstate' + (s.target.up ? ' up' : '');
+    el.lastElementChild.textContent = s.target.up ? 'Test app is running' : 'Test app is not running. Run simulation starts it.';
+  }catch(e){ $('appstate').lastElementChild.textContent = 'Dashboard server not reachable'; }
+}
+poll(); setInterval(poll, 2000);
+if(!QS.get('seen')) $('run').classList.add('nudge');
+$('run').addEventListener('click', () => $('run').classList.remove('nudge'));
+
+/* ------------------------------------------------------------ tabs + attack panel */
+function showTab(name){
+  const t = name === 'try';
+  $('tab-results').setAttribute('aria-selected', String(!t)); $('tab-try').setAttribute('aria-selected', String(t));
+  $('pane-results').hidden = t; $('pane-try').hidden = !t;
+}
+$('tab-results').addEventListener('click', () => showTab('results'));
+$('tab-try').addEventListener('click', () => showTab('try'));
+if(QS.get('tab') === 'try') showTab('try');
+
+const PRESETS = [
+  {g:'SQL injection', label:'Read hidden records', kind:'search', value:"zzz' OR visible=0 --"},
+  {g:'SQL injection', label:'Break the query', kind:'search', value:"'"},
+  {g:'Script injection', label:'Script tag', kind:'greet', value:'<scr' + 'ipt>alert(1)</scr' + 'ipt>'},
+  {g:'Script injection', label:'Event handler', kind:'greet', value:'<img src=x onerror=alert(1)>'},
+  {g:'Broken access', label:'Read Bob’s invoice as Alice', kind:'invoice', value:'3'},
+];
+$('presets').innerHTML = [...new Set(PRESETS.map(p => p.g))].map(g =>
+  `<div class="pgroup"><b>${esc(g)}</b><div class="chips">${PRESETS.map((p, i) => p.g === g ? `<button class="pchip" data-i="${i}">${esc(p.label)}</button>` : '').join('')}</div></div>`).join('');
+$('presets').addEventListener('click', e => { const b = e.target.closest('.pchip'); if(!b) return;
+  const p = PRESETS[Number(b.dataset.i)]; $('pkind').value = p.kind; $('pval').value = p.value; fire(p.label); });
+$('pform').addEventListener('submit', e => { e.preventDefault(); fire('Your payload'); });
+$('pkind').addEventListener('change', () => { $('pval').placeholder = $('pkind').value === 'invoice' ? 'An invoice number, 1 to 6' : 'Type your own payload'; });
+
+const tries = [];
+async function fire(label){
+  const kind = $('pkind').value, value = $('pval').value;
+  $('pfire').disabled = true;
+  const {ok, j} = await post('/api/probe', {kind, value});
+  $('pfire').disabled = S.running || !appUp;
+  if(!ok){ $('presult').innerHTML = `<div class="presult"><p>${esc(j.reason || 'That did not work.')}</p></div>`; return; }
+  const cls = j.worked === true ? 'worked' : j.worked === false ? 'safe' : '';
+  let nudge = '';
+  if(j.worked === true && !j.patched) nudge = '<p><b>Now press Run simulation.</b> Blue will patch this hole. Then come back and fire the same attack again.</p>';
+  if(j.worked === false && j.patched && j.kind !== 'search') nudge = '<p>Same attack, now stopped by Blue’s patch.</p>';
+  $('presult').innerHTML = `<div class="presult ${cls}"><div><span class="ph">${esc(j.headline)}</span><span class="badge${j.patched ? ' patched':''}">${j.patched ? 'Code patched by Blue' : 'Original vulnerable code'}</span></div>
+    <p>${esc(j.detail)}</p>${nudge}<code class="req">${esc(j.request)}</code><small>HTTP ${esc(j.status)}</small>
+    <details><summary>What the app sent back</summary><pre>${esc(j.excerpt)}</pre></details></div>`;
+  tries.unshift({label, cls, headline: j.headline, patched: j.patched}); tries.length = Math.min(tries.length, 8);
+  $('history').innerHTML = tries.map(t => `<li><span class="r ${t.cls}">${esc(t.headline)}</span><span>${esc(t.label)}, ${t.patched ? 'patched code' : 'original code'}</span></li>`).join('');
+}
+
+const es = new EventSource('/stream');
+es.onmessage = e => onEvent(JSON.parse(e.data));
+renderAll(); renderTransport();
+</script>
+</body>
+</html>
