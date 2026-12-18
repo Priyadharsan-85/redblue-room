@@ -24,7 +24,8 @@ def test_red_refuses_non_local_target():
 
 
 def test_full_red_blue_referee_loop(target):
-    before_repo_app = (ROOT / "target_app" / "app.py").read_text()
+    pristine = ROOT / "target_app" / "app.vulnerable.py"
+    before_pristine = pristine.read_text()
     reports, work = target["dir"] / "reports", target["dir"] / "artifacts"
     rt = LocalRuntime(target["url"], quiet=True, timeout=150, app_path=target["app"],
                       log_path=target["log"], work_dir=work, report_dir=reports)
@@ -41,7 +42,16 @@ def test_full_red_blue_referee_loop(target):
     # patches really landed in the target's source, and only there
     patched = target["app"].read_text()
     assert "html.escape(name" in patched and "LIKE ?" in patched and 'inv["owner"] != user' in patched
-    assert (ROOT / "target_app" / "app.py").read_text() == before_repo_app
+    assert pristine.read_text() == before_pristine  # the pristine source is never patched
+
+    # exploit material never went into a room message, but is kept locally for the agents
+    wire = "\n".join(m["wire"] for m in rt.transcript)
+    for needle in ("<script", "onerror", "onload", "OR '1'='1'", "OR 1=1", "INTERNAL-", "X-Token", "curl "):
+        assert needle not in wire, f"{needle!r} leaked into a room message"
+    case_dir = next(work.glob("case-*"))
+    stored = json.loads((case_dir / "evidence-findings.json").read_text())
+    assert all(f.get("payload") and f.get("evidence") for f in stored)
+    assert (case_dir / "evidence-retest-r1.json").exists() and (case_dir / "evidence-retest-r2.json").exists()
 
     # report + diffs written
     report = json.loads(next(reports.glob("case-*.json")).read_text())
@@ -56,3 +66,15 @@ def test_fixed_app_resists_a_fresh_scan(target):
     assert asyncio.run(rt.run()).body["verdict"] == "VERIFIED"
     findings, _ = RedAgent().scan(target["url"])
     assert findings == []
+
+
+def test_scanning_an_already_fixed_app_says_no_findings(target):
+    """A second run against a patched app must not claim issues are 'unresolved'."""
+    kw = dict(quiet=True, timeout=150, app_path=target["app"], log_path=target["log"])
+    first = asyncio.run(LocalRuntime(target["url"], work_dir=target["dir"] / "a1", report_dir=target["dir"] / "r1",
+                                     **kw).run())
+    assert first.body["verdict"] == "VERIFIED"
+    second = asyncio.run(LocalRuntime(target["url"], work_dir=target["dir"] / "a2", report_dir=target["dir"] / "r2",
+                                      **kw).run())
+    assert second.body["verdict"] == "NO_FINDINGS"
+    assert "remain exploitable" not in second.body["summary"]

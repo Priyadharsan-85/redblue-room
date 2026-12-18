@@ -59,6 +59,9 @@ class Out:
     mentions: list[str]  # roles ("red"/"blue"/"referee") - transport maps to names
     summary: str
     extra_mention_names: list[str] = field(default_factory=list)  # e.g. the human
+    # Full detail for the local dashboard only (payloads, evidence). Never sent to the room;
+    # the room gets env.body, which has exploit material removed (see evidence.py).
+    dashboard_body: dict[str, Any] | None = None
 
 
 def render(env: Envelope, summary: str) -> str:

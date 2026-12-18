@@ -39,6 +39,10 @@ _subs: list["queue.Queue[dict]"] = []
 _lock = threading.Lock()
 
 _run = {"running": False, "error": None, "started": None}
+# Cases seen on the event stream that have not reached a verdict yet: {case_id: last activity time}.
+# A Band room run uses the same test app, so the dashboard must not reset or patch it underneath.
+_active: dict[str, float] = {}
+ACTIVE_STALE_S = 90  # a case with no events for this long is considered abandoned
 _run_lock = threading.Lock()
 _target_proc: subprocess.Popen | None = None
 
@@ -78,10 +82,44 @@ def favicon():
     return "", 204
 
 
+def _case_of(ev: dict) -> str | None:
+    data = ev.get("data") or {}
+    return data.get("case_id") or (data.get("report") or {}).get("case_id")
+
+
+def _track(ev: dict) -> None:
+    case = _case_of(ev)
+    if not case:
+        return
+    if ev.get("kind") == "verdict":
+        _active.pop(case, None)
+    else:
+        _active[case] = time.time()
+
+
+def _busy_case() -> str | None:
+    """The case id of a room run that is still using the test app, if any."""
+    now = time.time()
+    with _lock:
+        for case, seen in list(_active.items()):
+            if now - seen > ACTIVE_STALE_S:
+                _active.pop(case, None)
+        return next(iter(_active), None)
+
+
+def _room_busy_reason() -> str | None:
+    case = _busy_case()
+    if case and not _run["running"]:
+        return (f"A Band room run ({case}) is using the test app. "
+                "Wait for the Referee's verdict, then try again.")
+    return None
+
+
 @app.post("/events")
 def add_event():
     ev = request.get_json(force=True, silent=True) or {}
     with _lock:
+        _track(ev)
         if any(e.get("id") == ev.get("id") for e in _events[-50:]):
             return jsonify({"ok": True, "dup": True})
         _events.append(ev)
@@ -135,7 +173,7 @@ def _health() -> dict | None:
 
 def _restore_target() -> None:
     """Put the deliberately vulnerable source back and forget old audit-log entries."""
-    shutil.copyfile(ROOT / "target_app" / "app.vulnerable.py", config.APP_PATH)
+    shutil.copyfile(config.PRISTINE_APP, config.APP_PATH)
     config.LOG_PATH.unlink(missing_ok=True)
 
 
@@ -157,7 +195,7 @@ atexit.register(lambda: _stop_proc(_target_proc))
 def _ensure_target() -> bool:
     """Make sure the test app is up and running the pristine (vulnerable) source."""
     global _target_proc
-    want = _build_of(config.APP_PATH)
+    want = _build_of(config.ensure_app_file())
     if _health() is None:
         port = urlparse(config.TARGET_URL).port or 5050
         env = {**os.environ, "TARGET_PORT": str(port), "TARGET_RELOAD": "1"}
@@ -185,11 +223,16 @@ def _do_run() -> None:
             cwd=ROOT, env=env, capture_output=True, text=True, timeout=300)
         if "Traceback" in proc.stderr:
             raise RuntimeError(proc.stderr.strip().splitlines()[-1])
+        if proc.returncode != 0:
+            last = (proc.stderr.strip() or proc.stdout.strip() or "the run ended without a verdict").splitlines()[-1]
+            raise RuntimeError(last.removeprefix("Result: ").strip())
     except Exception as exc:  # shown in the UI, never swallowed
         _run["error"] = str(exc)
         _publish({"id": f"err-{time.time()}", "ts": time.time(), "kind": "error", "role": "system",
                   "text": str(exc), "data": {}})
     finally:
+        with _lock:
+            _active.clear()  # this run owned the test app; nothing else can be mid-run
         _run["running"] = False
 
 
@@ -198,6 +241,9 @@ def api_run():
     with _run_lock:
         if _run["running"]:
             return jsonify({"started": False, "reason": "A simulation is already running."}), 409
+        busy = _room_busy_reason()
+        if busy:
+            return jsonify({"started": False, "reason": busy}), 409
         _run.update(running=True, error=None, started=time.time())
     threading.Thread(target=_do_run, daemon=True).start()
     return jsonify({"started": True}), 202
@@ -208,6 +254,9 @@ def api_reset_target():
     with _run_lock:
         if _run["running"]:
             return jsonify({"ok": False, "reason": "Wait for the running simulation to finish."}), 409
+        busy = _room_busy_reason()
+        if busy:
+            return jsonify({"ok": False, "reason": busy}), 409
     _restore_target()
     _clear_events()
     return jsonify({"ok": True})
@@ -218,6 +267,9 @@ def api_probe():
     """Fire one hand-picked attack at the local test app and explain the result (see redblue/probe.py)."""
     if _run["running"]:
         return jsonify({"ok": False, "reason": "A simulation is running. Try again when it finishes."}), 409
+    busy = _room_busy_reason()
+    if busy:
+        return jsonify({"ok": False, "reason": busy}), 409
     body = request.get_json(force=True, silent=True) or {}
     try:
         res = probe.run(config.TARGET_URL, str(body.get("kind", "")), body.get("value", ""))
@@ -233,7 +285,7 @@ def api_probe():
 @app.get("/api/status")
 def api_status():
     h = _health()
-    return jsonify({"running": _run["running"], "error": _run["error"],
+    return jsonify({"running": _run["running"], "error": _run["error"], "room_case": _busy_case(),
                     "target": {"url": config.TARGET_URL, "up": h is not None,
                                "build": (h or {}).get("build")}})
 

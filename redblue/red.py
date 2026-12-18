@@ -14,7 +14,9 @@ from html.parser import HTMLParser
 
 import requests
 
-from . import config, events
+from pathlib import Path
+
+from . import config, evidence, events
 from .base import AgentCore
 from .guard import assert_local_target
 from .protocol import Envelope, Out, new_case_id
@@ -140,6 +142,9 @@ def probe_idor(s: requests.Session, base: str, creds: tuple[str, str], resource:
 class RedAgent(AgentCore):
     role = "red"
 
+    def __init__(self, work_dir: Path | None = None):
+        self.work_dir = work_dir
+
     def _recon(self, s: requests.Session, base: str) -> dict:
         r = s.get(base + "/", headers=UA, timeout=TIMEOUT)
         page = _Page()
@@ -236,31 +241,38 @@ class RedAgent(AgentCore):
         started = time.time()
         events.emit("status", "red", f"Scan requested by {env.requested_by}: {target}")
         findings, recon = await asyncio.to_thread(self.scan, target)
+        evidence.save(env.case_id, "findings", findings, self.work_dir)
+        body = {"target": target, "scan_started": started, "findings": findings,
+                "recon": {k: recon[k] for k in ("forms", "links")}}
         out_env = Envelope(
             type="findings", case_id=env.case_id, frm="red", to="blue", round=0,
-            body={"target": target, "scan_started": started, "findings": findings,
-                  "recon": {k: recon[k] for k in ("forms", "links")}},
-            requested_by=env.requested_by,
+            body=evidence.redact(body), requested_by=env.requested_by,
         )
-        lines = [f"- **{f['id']}** {f['title']} on `{f['endpoint']}` ({f['severity']}): {f['evidence']}" for f in findings]
-        summary = (f"Red here. Scanned `{target}` and exploited {len(findings)} issues. "
-                   f"Blue, please detect and fix:\n" + "\n".join(lines))
-        return [Out(out_env, ["blue"], summary)]
+        lines = [f"- **{f['id']}** {f['title']} on `{f['endpoint']}` ({f['severity']})" for f in findings]
+        summary = (f"Red here. Scanned `{target}` and exploited {len(findings)} issues "
+                   f"(payloads and evidence kept in the local evidence store). Blue, please detect and fix:\n"
+                   + "\n".join(lines))
+        return [Out(out_env, ["blue"], summary, dashboard_body=body)]
 
     async def _on_retest(self, env: Envelope) -> list[Out]:
         target = env.body["target"]
-        findings = env.body["findings"]
+        # The room message only names the findings; the payloads come from our own evidence store.
+        stored = {f["id"]: f for f in evidence.load(env.case_id, "findings", [], self.work_dir)}
+        findings = [{**f, **stored.get(f["id"], {})} for f in env.body["findings"]]
         events.emit("status", "red", f"Round {env.round}: retesting {len(findings)} findings after Blue's patches")
         results = await asyncio.to_thread(self.retest, target, findings)
+        evidence.save(env.case_id, f"retest-r{env.round}", results, self.work_dir)
+        body = {"target": target, "results": results}
         out_env = Envelope(
             type="retest_result", case_id=env.case_id, frm="red", to="referee", round=env.round,
-            body={"target": target, "results": results}, requested_by=env.requested_by,
+            body=evidence.redact(body), requested_by=env.requested_by,
         )
         lines = [f"- **{r['finding_id']}** ({r['vuln_type']}): "
-                 + ("STILL EXPLOITABLE via `" + str(r['payload']) + "`" if r["exploited"] else "not exploitable")
+                 + ("STILL EXPLOITABLE (bypass recorded in the local evidence store)" if r["exploited"]
+                    else "not exploitable")
                  for r in results]
         summary = f"Red here. Round {env.round} retest complete. Referee, your call:\n" + "\n".join(lines)
-        return [Out(out_env, ["referee"], summary)]
+        return [Out(out_env, ["referee"], summary, dashboard_body=body)]
 
 
 def make_scan_request(target: str, requested_by: str = "human") -> Envelope:

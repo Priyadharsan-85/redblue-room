@@ -359,7 +359,7 @@ function gist(r){
       return still ? `${res.length-still} held, ${still} still exploitable` : (res.length === 1 ? '1 fix held' : `all ${res.length} fixes held`);
     }
     case 'challenge': { const n=(b.failed||[]).length; return `${n} fix ${n===1?'was':'were'} bypassed`; }
-    case 'final_report': return b.verdict === 'VERIFIED' ? 'Verified' : 'Unresolved';
+    case 'final_report': return verdictWord(b.verdict);
     default: return '';
   }
 }
@@ -529,15 +529,17 @@ function lamps(){
     const word = st === 'ok' ? 'Fix held' : st === 'bad' ? 'Still open' : 'Waiting';
     return `<button class="lamp ${st}${S.sel===id?' sel':''}" data-id="${esc(id)}" title="Highlight this issue in the diagram">${diya()}<span>${esc(shortTitle(i.data && i.data.title))}</span><small>${word}</small></button>`; }).join('') + '</div>';
 }
+function verdictWord(v){ return v === 'VERIFIED' ? 'Verified' : v === 'NO_FINDINGS' ? 'No findings' : 'Unresolved'; }
+function verdictClass(v){ return v === 'VERIFIED' ? 'ok' : v === 'NO_FINDINGS' ? 'wait' : 'bad'; }
 function renderVerdict(){
   const v = $('verdict'), r = S.verdict, ok = r && r.verdict === 'VERIFIED';
   const heads = document.querySelectorAll('.head[data-role]');
   heads.forEach(h => { if(ok) h.classList.add('lit'); });
   if(r){
     const n = r.findings.length, fixed = r.findings.filter(x=>x.fixed).length, det = r.findings.filter(x=>x.detected).length;
-    v.className = 'verdict ' + (ok ? 'ok':'bad');
-    v.innerHTML = `<h2>Verdict</h2><p class="word" ${ok ? 'title="Click to celebrate"' : ''}>${ok ? 'Verified' : 'Unresolved'}</p>${lamps()}<p>${esc(r.summary)}</p>
-      <div class="facts"><div>Red found ${n} issues.</div><div>Blue detected ${det} of ${n}.</div><div>${fixed} of ${n} fixes held up after ${r.rounds} round${r.rounds===1?'':'s'}.</div>
+    v.className = 'verdict ' + verdictClass(r.verdict);
+    v.innerHTML = `<h2>Verdict</h2><p class="word" ${ok ? 'title="Click to celebrate"' : ''}>${verdictWord(r.verdict)}</p>${lamps()}<p>${esc(r.summary)}</p>
+      <div class="facts">${n === 0 ? '<div>Red found no exploitable issues.</div>' : `<div>Red found ${n} issues.</div><div>Blue detected ${det} of ${n}.</div><div>${fixed} of ${n} fixes held up after ${r.rounds} round${r.rounds===1?'':'s'}.</div>`}
       <div>Full report: <code>reports/${esc(r.case_id)}.md</code></div></div>`;
   } else if(S.rows.length){
     v.className = 'verdict wait';
@@ -551,7 +553,7 @@ $('verdict').addEventListener('click', e => {
 function renderChip(){
   const c = $('chip'); let cls = 'chip', t = 'Idle';
   if(S.error){ cls += ' bad'; t = 'Run failed'; }
-  else if(S.verdict){ const ok = S.verdict.verdict === 'VERIFIED'; cls += ok ? ' ok':' bad'; t = ok ? 'Verified' : 'Unresolved'; }
+  else if(S.verdict){ const vc = verdictClass(S.verdict.verdict); cls += vc === 'wait' ? '' : ' ' + vc; t = verdictWord(S.verdict.verdict); }
   else if(S.rows.length || S.running){ cls += ' run'; t = S.round ? `Running, round ${S.round}` : 'Running'; }
   c.className = cls; c.textContent = t;
   $('caseid').textContent = S.caseId || '';
@@ -600,7 +602,9 @@ function caption(r){
   if(r.type === 'retest_result'){ const still = (b.results||[]).filter(x=>x.exploited).length;
       t = still ? 'Red got around a fix. The Referee has the evidence.' : 'Every fix held up against Red’s retest.'; }
   if(r.type === 'challenge') t = 'The Referee refuses to sign off. Blue has to fix the bypass.';
-  if(r.type === 'final_report') t = b.verdict === 'VERIFIED' ? 'Verified. Every issue was detected, fixed and re-attacked.' : 'Some issues are still open and need a person to look.';
+  if(r.type === 'final_report') t = b.verdict === 'VERIFIED' ? 'Verified. Every issue was detected, fixed and re-attacked.'
+      : b.verdict === 'NO_FINDINGS' ? 'Red found nothing to exploit. Reset the test app to scan the vulnerable version.'
+      : 'Some issues are still open and need a person to look.';
   if(t) $('caption').textContent = t;
 }
 

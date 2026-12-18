@@ -21,6 +21,6 @@
 ## Patches applied by Blue
 
 - Round 1 - F-1 (sqli): **Parameterised query** - User input is bound as a parameter, never concatenated into SQL. _(source: builtin)_
-- Round 1 - F-2 (xss): **Strip <script> tags** - Quick mitigation: remove <script> openers from reflected input. _(source: builtin)_
+- Round 1 - F-2 (xss): **Strip script tags** - Quick mitigation: remove script-tag openers from reflected input. _(source: builtin)_
 - Round 1 - F-3 (idor): **Object-level authorisation** - Verify the authenticated user owns the requested object before returning it. _(source: builtin)_
 - Round 2 - F-2 (xss): **Contextual output encoding** - Blacklists are bypassable (event handlers, SVG, ...). HTML-encode on output instead. _(source: builtin)_

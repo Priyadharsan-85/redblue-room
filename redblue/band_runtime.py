@@ -18,6 +18,8 @@ import asyncio
 import logging
 from typing import Any
 
+import requests
+
 from . import config, events
 from .protocol import Out, extract, parse_human_scan, render
 from .red import make_scan_request
@@ -31,6 +33,16 @@ try:  # band-sdk is optional for the local demo
 except Exception:  # pragma: no cover
     SimpleAdapter = object  # type: ignore[assignment,misc]
     _BAND = False
+
+
+def _dashboard_simulation_running() -> bool:
+    """True while the dashboard's own simulation is resetting and patching the shared test app."""
+    if not config.DASHBOARD_URL:
+        return False
+    try:
+        return bool(requests.get(f"{config.DASHBOARD_URL}/api/status", timeout=2).json().get("running"))
+    except Exception:
+        return False  # no dashboard: nothing to clash with
 
 
 class BandAgentAdapter(SimpleAdapter):  # type: ignore[misc]
@@ -57,6 +69,11 @@ class BandAgentAdapter(SimpleAdapter):  # type: ignore[misc]
         # A person talking to Red in plain language: "@Red Agent scan http://127.0.0.1:5050"
         if env is None and self.role == "red":
             target = parse_human_scan(text, config.TARGET_URL)
+            if target and _dashboard_simulation_running():
+                await tools.send_message(
+                    "Red here. The dashboard simulation is using the test app right now. "
+                    "Send the scan again once it shows a verdict.", mentions=[sender])
+                return
             if target:
                 env = make_scan_request(target, requested_by=sender)
                 events.message(env, f"@Red Agent scan {target}", ["red"])
@@ -73,7 +90,7 @@ class BandAgentAdapter(SimpleAdapter):  # type: ignore[misc]
             if not names:  # Band requires at least one mention on a text message
                 names = [config.NAMES["red"]]
             await tools.send_message(render(out.env, out.summary), mentions=names)
-            events.message(out.env, out.summary, out.mentions)
+            events.message(out.env, out.summary, out.mentions, out.dashboard_body)
 
 
 def _core_for(role: str):
@@ -103,6 +120,7 @@ def main() -> None:
     args = ap.parse_args()
     if _BAND:
         configure_logging(logging.INFO)
+    config.ensure_app_file()
     asyncio.run(run_all(args.config) if args.role == "all" else run_role(args.role, args.config))
 
 

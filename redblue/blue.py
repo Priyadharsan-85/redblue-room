@@ -10,7 +10,7 @@ from urllib.parse import unquote_plus
 
 import requests
 
-from . import config, events
+from . import config, evidence, events
 from .base import AgentCore
 from .lyzr_client import LyzrClient
 from .patches import PATCHES, apply_patch, current_level, make_diff, next_patch
@@ -185,9 +185,16 @@ class BlueAgent(AgentCore):
                         for p in patches],
         }
         out_env = Envelope(type="retest_request", case_id=env.case_id, frm="blue", to="red", round=rnd,
-                           body=body, cc=["referee"], requested_by=env.requested_by)
+                           body=evidence.redact(body), cc=["referee"], requested_by=env.requested_by)
+        # The dashboard is local, so it gets the log samples and Red's full evidence for these findings.
+        stored = {f["id"]: f for f in evidence.load(env.case_id, "findings", [], self.work_dir)}
+        dash = {**body, "findings": [{**f, **stored.get(f["id"], {})} for f in findings]}
         det = sum(1 for d in detections if d["detected"])
         plines = [f"- {p['finding_id']}: **{p['title']}**" + ("" if p["applied"] else " (not applied)") for p in patches]
-        summary = (f"Blue here. Round {rnd}: detected {det}/{len(detections)} attacks in the audit log and "
-                   f"patched the source (hot-reloaded). Red, please retest; Referee, FYI:\n" + "\n".join(plines))
-        return Out(out_env, ["red", "referee"], summary)
+        if not findings:
+            summary = ("Blue here. Red reported no exploitable issues, so there is nothing to patch. "
+                       "Red, please confirm with a retest; Referee, FYI.")
+        else:
+            summary = (f"Blue here. Round {rnd}: detected {det}/{len(detections)} attacks in the audit log and "
+                       f"patched the source (hot-reloaded). Red, please retest; Referee, FYI:\n" + "\n".join(plines))
+        return Out(out_env, ["red", "referee"], summary, dashboard_body=dash)

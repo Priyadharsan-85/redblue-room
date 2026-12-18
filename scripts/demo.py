@@ -68,7 +68,7 @@ def main() -> int:
         final = asyncio.run(LocalRuntime(target).run())
         events.flush()
         ok = bool(final and final.body.get("verdict") == "VERIFIED")
-        print(f"\nResult: {'VERIFIED' if ok else 'NOT VERIFIED'}")
+        print(f"\nResult: {final.body.get('verdict') if final else 'NO FINAL REPORT'}")
         if final:
             print(f"Report: reports/{final.case_id}.md")
         if ok and not args.no_keep:

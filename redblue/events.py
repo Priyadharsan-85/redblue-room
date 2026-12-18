@@ -64,9 +64,10 @@ def disable() -> None:
     _disabled = True
 
 
-def message(env, summary: str, mentions: list[str]) -> None:
-    """Announce a room message (used by every transport) with its structured body."""
+def message(env, summary: str, mentions: list[str], body: dict | None = None) -> None:
+    """Announce a room message (used by every transport). `body` overrides env.body with the
+    full local detail for the dashboard; the room itself only ever sees env.body."""
     emit("message", env.frm, summary, {
         "type": env.type, "to": env.to, "mentions": mentions, "round": env.round,
-        "case_id": env.case_id, "body": env.body,
+        "case_id": env.case_id, "body": env.body if body is None else body,
     })

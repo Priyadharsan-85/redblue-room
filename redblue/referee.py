@@ -9,7 +9,7 @@ import json
 import time
 from pathlib import Path
 
-from . import config, events
+from . import config, evidence, events
 from .base import AgentCore
 from .lyzr_client import LyzrClient
 from .protocol import Envelope, Out
@@ -18,8 +18,10 @@ from .protocol import Envelope, Out
 class RefereeAgent(AgentCore):
     role = "referee"
 
-    def __init__(self, report_dir: Path | None = None, lyzr: LyzrClient | None = None):
+    def __init__(self, report_dir: Path | None = None, lyzr: LyzrClient | None = None,
+                 work_dir: Path | None = None):
         self.report_dir = Path(report_dir or config.REPORT_DIR)
+        self.work_dir = work_dir
         self.lyzr = lyzr or LyzrClient()
         self.cases: dict[str, dict] = {}
 
@@ -58,16 +60,20 @@ class RefereeAgent(AgentCore):
         events.emit("status", "referee", f"Round {rnd}: {len(results) - len(still)}/{len(results)} fixes hold up")
 
         if still and rnd < config.MAX_ROUNDS:
-            failed = [{"finding": c["findings"][r["finding_id"]], "bypass_payload": r["payload"],
-                       "evidence": r["evidence"]} for r in still]
+            # Red's room message only says *that* a fix was bypassed; the payload is in the local store.
+            local = {r["finding_id"]: r for r in evidence.load(env.case_id, f"retest-r{rnd}", [], self.work_dir)}
+            failed = [{"finding": c["findings"][r["finding_id"]],
+                       "bypass_payload": local.get(r["finding_id"], {}).get("payload"),
+                       "evidence": local.get(r["finding_id"], {}).get("evidence")} for r in still]
+            body = {"target": c["target"], "failed": failed}
             ch = Envelope(type="challenge", case_id=env.case_id, frm="referee", to="blue", round=rnd + 1,
-                          body={"target": c["target"], "failed": failed}, requested_by=env.requested_by)
-            lines = [f"- **{x['finding']['id']}** ({x['finding']['vuln_type']}) bypassed with `{x['bypass_payload']}`"
-                     for x in failed]
+                          body=evidence.redact(body), requested_by=env.requested_by)
+            lines = [f"- **{x['finding']['id']}** ({x['finding']['vuln_type']}) was bypassed "
+                     "(payload in the local evidence store)" for x in failed]
             summary = (f"Referee here. **Challenge:** not every fix holds up. Blue, round {rnd + 1} is on you:\n"
                        + "\n".join(lines))
             events.emit("status", "referee", f"Challenging Blue on {len(failed)} bypassed fix" + ("" if len(failed) == 1 else "es"))
-            return [Out(ch, ["blue"], summary)]
+            return [Out(ch, ["blue"], summary, dashboard_body=body)]
         return [self._final(env, c, rnd)]
 
     # ------------------------------------------------------------------ final
@@ -86,17 +92,23 @@ class RefereeAgent(AgentCore):
         n_fixed = sum(r["fixed"] for r in rows)
         n_det = sum(r["detected"] for r in rows)
         bypassed = [r for r in rows if r["fixed"] and (r["fixed_in_round"] or 1) > 1]
-        verdict = "VERIFIED" if verified else "UNRESOLVED"
-
-        story = (f"{len(rows)} vulnerabilities found, {n_det} detected by Blue's rules, {n_fixed} fixed and "
-                 f"re-attacked by Red across {rnd} round(s).")
-        if bypassed:
-            story += (" First-attempt fixes for " + ", ".join(r["id"] for r in bypassed) +
-                      " were bypassed by Red; the Referee's challenge forced a stronger patch.")
-        if not verified:
-            story += " Some issues remain exploitable and need human review."
+        if not rows:
+            # Nothing was exploitable, so nothing was fixed or left open. Saying "unresolved" here would be false.
+            verdict = "NO_FINDINGS"
+            story = (f"Red found no exploitable issues at {c['target']}, so there was nothing to fix. "
+                     "If you expected findings, the target may already be patched: run "
+                     "`python scripts/reset.py` and scan again.")
+        else:
+            verdict = "VERIFIED" if verified else "UNRESOLVED"
+            story = (f"{len(rows)} vulnerabilities found, {n_det} detected by Blue's rules, {n_fixed} fixed and "
+                     f"re-attacked by Red across {rnd} round(s).")
+            if bypassed:
+                story += (" First-attempt fixes for " + ", ".join(r["id"] for r in bypassed) +
+                          " were bypassed by Red; the Referee's challenge forced a stronger patch.")
+            if not verified:
+                story += " Some issues remain exploitable and need human review."
         exec_summary, source = story, "builtin"
-        if self.lyzr.enabled:
+        if self.lyzr.enabled and rows:
             text = self.lyzr.ask("Write a 3-sentence executive summary of this security exercise for a CISO: "
                                  + json.dumps({"verdict": verdict, "rows": rows, "rounds": rnd}),
                                  session=f"summary-{env.case_id}")

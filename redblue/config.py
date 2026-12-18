@@ -1,5 +1,6 @@
 """Central configuration. Everything is overridable through environment variables."""
 import os
+import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -35,6 +36,18 @@ REPORT_DIR = Path(_env("RB_REPORT_DIR", str(ROOT / "reports")))
 DASHBOARD_URL = _env("DASHBOARD_URL", "http://127.0.0.1:5070")
 MAX_ROUNDS = int(_env("RB_MAX_ROUNDS", "3"))
 RELOAD_TIMEOUT = float(_env("RB_RELOAD_TIMEOUT", "25"))
+
+PRISTINE_APP = ROOT / "target_app" / "app.vulnerable.py"
+
+
+def ensure_app_file() -> Path:
+    """The running copy of the test app (target_app/app.py) is not in git, because Blue rewrites it
+    on every run. Create it from the pristine source when it is missing."""
+    if not APP_PATH.exists():
+        APP_PATH.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(PRISTINE_APP, APP_PATH)
+    return APP_PATH
+
 
 # Display names registered in Band. Mentions resolve against these.
 NAMES = {

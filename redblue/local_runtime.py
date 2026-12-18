@@ -13,7 +13,7 @@ import sys
 
 from . import config, events
 from .blue import BlueAgent
-from .protocol import Envelope, Out
+from .protocol import Envelope, Out, render
 from .red import RedAgent, make_scan_request
 from .referee import RefereeAgent
 
@@ -45,18 +45,21 @@ class LocalRuntime:
         self.quiet = quiet
         self.timeout = timeout
         self.cores = {
-            "red": RedAgent(),
+            "red": RedAgent(work_dir=work_dir),
             "blue": BlueAgent(app_path=app_path, log_path=log_path, work_dir=work_dir),
-            "referee": RefereeAgent(report_dir=report_dir),
+            "referee": RefereeAgent(report_dir=report_dir, work_dir=work_dir),
         }
         self.queues: dict[str, asyncio.Queue] = {r: asyncio.Queue() for r in self.cores}
         self.transcript: list[dict] = []
         self.final: Envelope | None = None
         self._done = asyncio.Event()
 
-    def _announce(self, frm: str, to: str, env: Envelope, summary: str, mentions: list[str]) -> None:
-        self.transcript.append({"from": frm, "to": to, "type": env.type, "round": env.round, "summary": summary})
-        events.message(env, summary, mentions)
+    def _announce(self, frm: str, to: str, env: Envelope, summary: str, mentions: list[str],
+                  dashboard_body: dict | None = None) -> None:
+        # "wire" is exactly what a Band room would receive for this message.
+        self.transcript.append({"from": frm, "to": to, "type": env.type, "round": env.round, "summary": summary,
+                                "wire": render(env, summary)})
+        events.message(env, summary, mentions, dashboard_body)
         _pretty(frm, to, env.type, summary, self.quiet)
 
     async def _worker(self, role: str) -> None:
@@ -73,7 +76,7 @@ class LocalRuntime:
                 self._done.set()
                 continue
             for out in outs:
-                self._announce(out.env.frm, out.env.to, out.env, out.summary, out.mentions)
+                self._announce(out.env.frm, out.env.to, out.env, out.summary, out.mentions, out.dashboard_body)
                 if out.env.type == "final_report":
                     self.final = out.env
                     self._done.set()
@@ -101,9 +104,15 @@ def main() -> int:
     ap.add_argument("--target", default=config.TARGET_URL)
     ap.add_argument("--quiet", action="store_true")
     args = ap.parse_args()
+    config.ensure_app_file()
     final = asyncio.run(LocalRuntime(args.target, quiet=args.quiet).run())
-    if final is None or final.body.get("verdict") != "VERIFIED":
-        print("\nResult: not verified", file=sys.stderr)
+    verdict = final.body.get("verdict") if final else None
+    if verdict == "NO_FINDINGS":
+        print(f"\nResult: NO_FINDINGS - nothing exploitable at {args.target}. "
+              "Already patched? Run `python scripts/reset.py` first.", file=sys.stderr)
+        return 1
+    if verdict != "VERIFIED":
+        print(f"\nResult: not verified ({verdict or 'no final report'})", file=sys.stderr)
         return 1
     print(f"\n{COLOR['human']}Result: VERIFIED{RESET} - report in reports/{final.case_id}.md")
     return 0

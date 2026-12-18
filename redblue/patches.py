@@ -39,7 +39,7 @@ SQLI_NEW = (
 )
 
 XSS_ORIG = '    name = request.args.get("name", "friend")\n'
-XSS_V1_LINE = '    name = re.sub(r"(?i)<\\s*script", "", name)  # blue-patch r1: strip <script> tags\n'
+XSS_V1_LINE = '    name = re.sub(r"(?i)<\\s*script", "", name)  # blue-patch r1: strip script tags\n'
 XSS_V2_LINE = "    name = html.escape(name, quote=True)  # blue-patch r2: contextual output encoding\n"
 
 IDOR_OLD = (
@@ -62,8 +62,8 @@ PATCHES: dict[str, list[Patch]] = {
     ],
     "xss": [
         Patch(
-            "xss", 1, "Strip <script> tags", XSS_ORIG, XSS_ORIG + XSS_V1_LINE,
-            "Quick mitigation: remove <script> openers from reflected input.",
+            "xss", 1, "Strip script tags", XSS_ORIG, XSS_ORIG + XSS_V1_LINE,
+            "Quick mitigation: remove script-tag openers from reflected input.",
         ),
         Patch(
             "xss", 2, "Contextual output encoding", XSS_V1_LINE, XSS_V2_LINE,

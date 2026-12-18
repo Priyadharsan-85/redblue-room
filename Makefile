@@ -15,6 +15,7 @@ test:
 	$(PY) -m pytest -q
 
 target:             ## the deliberately vulnerable app (127.0.0.1:5050)
+	$(PY) -c "from redblue import config; config.ensure_app_file()"
 	$(PY) target_app/app.py
 
 dashboard:          ## live UI at http://127.0.0.1:5070
