@@ -149,12 +149,41 @@ Then, in your Band room: **`@Red Agent scan http://127.0.0.1:5050`**. Full walkt
   concrete evidence and a `curl` repro. On retest it tries the original payload *and* known bypass variants.
 - **Blue** parses the app's JSON audit log and applies three detection rules (`SQLI-001`, `XSS-001`, `IDOR-001`),
   correlating log hits to each finding. It then edits the target's real source file (unified diff shown in the
-  dashboard and saved under `artifacts/`), waits for the app to hot-reload, and requests a retest.
+  dashboard and saved under `artifacts/`), waits for the app to hot-reload, runs a regression check (normal search,
+  greeting and invoice access must still work), and requests a retest. See *LLM-written patches* below.
 - **Referee** records Blue's detections and patches, judges Red's retest, challenges failed fixes (up to
   `RB_MAX_ROUNDS`), and writes `reports/<case>.md` + `.json` with the round log and patches.
 
 Results of the bundled run: 3 vulnerabilities found, 3/3 detected, 3/3 fixed, 2 rounds (XSS needed the escalation),
 and an independent fresh scan of the hardened app finds nothing (`tests/test_e2e.py`).
+
+## LLM-written patches (Claude)
+
+With Anthropic credentials, Blue asks Claude (`claude-opus-5-5` by default) to write each fix: it sends the app's
+source, the finding with Red's evidence, and, after a Referee challenge, the input that got around the previous fix.
+Claude returns one exact text replacement as structured JSON. Blue keeps a fix only if it passes three gates:
+
+1. **It applies cleanly**: the quoted text exists exactly once in the source, and the patched file still compiles.
+2. **It doesn't break the app**: after the hot-reload, Blue's regression check runs normal requests. A fix that blocks
+   the attack by breaking the feature (e.g. a search that returns nothing) is reverted.
+3. **It survives re-attack**: Red retests with the original payload and bypass variants; the Referee certifies only
+   what Red can no longer break.
+
+When a gate fails, Claude declines, or no credentials are set, Blue falls back to its built-in patch ladder, so the
+demo and the tests run with zero keys. The dashboard and the report label every fix as written by Claude or built in.
+
+```bash
+ant auth login            # or: set ANTHROPIC_API_KEY
+RB_PATCHER=llm python scripts/demo.py
+```
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `RB_PATCHER` | `auto` | `auto` uses Claude when `ANTHROPIC_API_KEY` is set; `llm` always tries Claude (also with an `ant auth login` profile); `ladder` never does |
+| `RB_LLM_MODEL` | `claude-opus-5-5` | Model Blue asks for fixes |
+| `RB_LLM_EFFORT` | `high` | Reasoning effort for each fix |
+
+Only Blue's request to Claude contains the vulnerable source and Red's evidence; Band room messages never do.
 
 ## Safety and scope
 
@@ -169,22 +198,23 @@ This is an attack-and-defend *simulation in a controlled environment*, as the br
 
 ## Honest limitations
 
-- The agents are autonomous programs with deterministic decision logic - no LLM is required to run the loop. The LLM
-  touchpoints today are the optional Lyzr calls (remediation advice, executive summary).
-- Blue's patches come from a fixed ladder per vulnerability class (written to be realistic: a weak fix first, a correct
-  fix second) so demos are reproducible. The `AgentCore` interface is where an LLM-generated patch or payload policy can plug in.
+- With credentials, Blue's fixes are written by Claude and gated as described above. Without them, Blue uses a fixed
+  patch ladder per vulnerability class (a weak fix first, a correct fix second), which is what the keyless demo and
+  the tests exercise. Red's payloads and the Referee's decisions are still rule-based.
+- The regression check and Red's recon are written for the bundled test app; they do not generalise to other apps yet.
 - Detection is rule-based over one audit log; the target is a three-vulnerability toy app.
 
 ## Layout
 
 ```
-redblue/            protocol, red.py, blue.py, referee.py, patches.py, guard.py,
-                    band_runtime.py (Band transport), local_runtime.py, lyzr_client.py
+redblue/            protocol, red.py, blue.py, referee.py, patches.py, guard.py, evidence.py,
+                    llm_patcher.py (Claude-written fixes), band_runtime.py (Band transport),
+                    local_runtime.py, lyzr_client.py
 target_app/         the deliberately vulnerable Flask app (+ pristine copy for reset)
 dashboard/          Flask + SSE server and a single-file UI
 scripts/            demo.py (one command), reset.py, doctor.py (pre-flight check)
-tests/              35 tests: guard, protocol, patches, detection, Band adapter (fake room), Lyzr (stubbed),
-                    hand-fired attack panel and its limits, e2e
+tests/              46 tests: guard, protocol, patches, detection, evidence store, LLM patcher (fake Claude),
+                    Band adapter (fake room), Lyzr (stubbed), hand-fired attack panel and its limits, e2e
 docs/               architecture.png/.svg, BAND_SETUP.md, DEMO_SCRIPT.md, SUBMISSION.md, sample report
 ```
 

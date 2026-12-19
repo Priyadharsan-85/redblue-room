@@ -152,7 +152,8 @@ class RefereeAgent(AgentCore):
                       f"{', '.join(r['still_exploitable']) or 'none'}")
         md += ["", "## Patches applied by Blue", ""]
         for p in rep["patches"]:
-            md.append(f"- Round {p['round']} - {p['finding_id']} ({p['vuln_type']}): **{p['title']}**"
+            by = " (written by Claude)" if p.get("source") == "llm" else ""
+            md.append(f"- Round {p['round']} - {p['finding_id']} ({p['vuln_type']}): **{p['title']}**{by}"
                       f"{'' if p.get('applied', True) else ' (not applied)'} - {p.get('advice', '')} "
                       f"_(source: {p.get('advice_source', 'builtin')})_")
         (self.report_dir / f"{rep['case_id']}.md").write_text("\n".join(md) + "\n")

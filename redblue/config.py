@@ -56,6 +56,11 @@ NAMES = {
     "referee": _env("BAND_NAME_REFEREE", "Referee Agent"),
 }
 
+# Blue's patch writer: "auto" uses Claude when Anthropic credentials are set, else the built-in ladder.
+PATCHER = _env("RB_PATCHER", "auto")
+LLM_MODEL = _env("RB_LLM_MODEL", "claude-opus-5-5")
+LLM_EFFORT = _env("RB_LLM_EFFORT", "high")
+
 # Optional Lyzr enrichment (Blue remediation advice + Referee executive summary).
 LYZR_API_KEY = _env("LYZR_API_KEY", "")
 LYZR_AGENT_ID = _env("LYZR_AGENT_ID", "")

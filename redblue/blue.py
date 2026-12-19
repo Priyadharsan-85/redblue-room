@@ -13,7 +13,8 @@ import requests
 from . import config, evidence, events
 from .base import AgentCore
 from .lyzr_client import LyzrClient
-from .patches import PATCHES, apply_patch, current_level, make_diff, next_patch
+from .llm_patcher import LLMPatcher
+from .patches import Patch, apply_patch, current_level, make_diff, next_patch
 from .protocol import Envelope, Out
 
 
@@ -65,15 +66,51 @@ def detect(findings: list[dict], log: list[dict]) -> list[dict]:
     return detections
 
 
+# ------------------------------------------------------------ regression check
+def smoke_test(target: str) -> list[str]:
+    """Normal, legitimate use of the app must keep working after a patch. Returns what broke."""
+    broken: list[str] = []
+
+    def check(name, fn):
+        try:
+            if not fn():
+                broken.append(name)
+        except Exception:
+            broken.append(name)
+
+    s = requests.Session()
+    get = lambda path, **kw: s.get(target + path, timeout=5, **kw)  # noqa: E731
+    check("search finds a real product",
+          lambda: (r := get("/search", params={"q": "widget"})).status_code == 200
+          and any(x.get("name") == "widget" for x in r.json().get("results", [])))
+    check("search with no match returns nothing",
+          lambda: (r := get("/search", params={"q": "zzqq-none"})).status_code == 200 and r.json().get("count") == 0)
+    check("greeting shows the name",
+          lambda: (r := get("/greet", params={"name": "Ana"})).status_code == 200 and "Ana" in r.text)
+
+    def own_invoice():
+        tok = s.post(target + "/login", json={"username": "alice", "password": "wonderland"}, timeout=5).json()["token"]
+        r = get("/api/invoices/1", headers={"X-Token": tok})
+        return r.status_code == 200 and r.json().get("owner") == "alice"
+    check("a user can read their own invoice", own_invoice)
+    return broken
+
+
+def _short(exc: Exception) -> str:
+    return " ".join(str(exc).split())[:160] or type(exc).__name__
+
+
 class BlueAgent(AgentCore):
     role = "blue"
 
     def __init__(self, app_path: Path | None = None, log_path: Path | None = None,
-                 work_dir: Path | None = None, lyzr: LyzrClient | None = None):
+                 work_dir: Path | None = None, lyzr: LyzrClient | None = None,
+                 patcher: LLMPatcher | None = None):
         self.app_path = Path(app_path or config.APP_PATH)
         self.log_path = Path(log_path or config.LOG_PATH)
         self.work_dir = Path(work_dir or config.WORK_DIR)
         self.lyzr = lyzr or LyzrClient()
+        self.patcher = patcher or LLMPatcher()
         self.cases: dict[str, dict] = {}
 
     # ------------------------------------------------------------ helpers
@@ -104,11 +141,37 @@ class BlueAgent(AgentCore):
             return text, "lyzr"
         return patch.rationale, "builtin"
 
-    def _patch(self, case: dict, findings: list[dict], rnd: int, detections: list[dict]) -> list[dict]:
+    # ------------------------------------------------------------ patching
+    def _choose_patch(self, case: dict, f: dict, src: str, rnd: int, detection: dict | None,
+                      use_llm: bool) -> tuple[Patch | None, str]:
+        """Claude's fix when the LLM patcher is on and its proposal passes gate 1, else the ladder's."""
+        v = f["vuln_type"]
+        if use_llm and self.patcher.enabled:
+            full = self._full_finding(case["id"], f)
+            bypass = None
+            if rnd > 1:  # what got around the last fix, from the local evidence store
+                prev = evidence.load(case["id"], f"retest-r{rnd - 1}", [], self.work_dir)
+                bypass = next((r for r in prev if r.get("finding_id") == f["id"] and r.get("exploited")), None)
+            try:
+                events.emit("status", "blue", f"Round {rnd}: asking {self.patcher.model} to write a fix for "
+                            f"{f['id']} ({v})")
+                return self.patcher.propose(src, full, detection, bypass, level=rnd), "llm"
+            except Exception as exc:  # gate failure, refusal, network, auth: all fall back
+                events.emit("status", "blue", f"{f['id']}: LLM fix rejected ({_short(exc)}); "
+                            "using the built-in patch ladder")
+        patch = next_patch(v, src)
+        if patch is not None and patch.old not in src:
+            patch = None  # an earlier LLM fix rewrote the lines the ladder expects
+        return patch, "ladder"
+
+    def _full_finding(self, case_id: str, f: dict) -> dict:
+        stored = {x["id"]: x for x in evidence.load(case_id, "findings", [], self.work_dir)}
+        return {**f, **stored.get(f["id"], {})}
+
+    def _apply_all(self, case: dict, findings: list[dict], rnd: int, detections: list[dict],
+                   use_llm: bool) -> list[dict]:
         records: list[dict] = []
         det_by_id = {d["finding_id"]: d for d in detections}
-        target = case["target"]
-        old_build = self._build(target)
         seen: set[str] = set()
         case_dir = self.work_dir / case["id"]
         case_dir.mkdir(parents=True, exist_ok=True)
@@ -117,30 +180,65 @@ class BlueAgent(AgentCore):
             if v in seen:
                 continue
             seen.add(v)
-            src = self.app_path.read_text()
-            patch = next_patch(v, src)
+            src = self.app_path.read_text(encoding="utf-8")
+            patch, source = self._choose_patch(case, f, src, rnd, det_by_id.get(f["id"]), use_llm)
             if patch is None:
-                records.append({"finding_id": f["id"], "vuln_type": v, "applied": False,
+                records.append({"finding_id": f["id"], "vuln_type": v, "applied": False, "source": source,
                                 "title": "No further automated fix available - escalate to a human engineer",
                                 "level": current_level(v, src), "diff": "", "advice": "", "advice_source": "builtin"})
                 events.emit("status", "blue", f"{f['id']}: no further automated patch for {v}; escalating")
                 continue
-            events.emit("status", "blue", f"Round {rnd}: applying '{patch.title}' for {f['id']} ({v})")
+            events.emit("status", "blue", f"Round {rnd}: applying '{patch.title}' for {f['id']} ({v}, {source})")
             after = apply_patch(src, patch)
             diff = make_diff(src, after)
-            self.app_path.write_text(after)
-            (case_dir / f"patch-r{rnd}-{v}.diff").write_text(diff)
-            advice, source = self._advice(f, patch, det_by_id.get(f["id"]))
-            rec = {"finding_id": f["id"], "vuln_type": v, "applied": True, "title": patch.title,
-                   "level": patch.level, "diff": diff, "advice": advice, "advice_source": source}
+            self.app_path.write_text(after, encoding="utf-8")
+            (case_dir / f"patch-r{rnd}-{v}.diff").write_text(diff, encoding="utf-8")
+            if source == "llm":
+                advice, advice_source = patch.rationale, "llm"
+            else:
+                advice, advice_source = self._advice(f, patch, det_by_id.get(f["id"]))
+            rec = {"finding_id": f["id"], "vuln_type": v, "applied": True, "source": source, "title": patch.title,
+                   "level": patch.level, "diff": diff, "advice": advice, "advice_source": advice_source}
             records.append(rec)
             events.emit("patch", "blue", f"{patch.title} ({v}, round {rnd})",
-                        {"diff": diff, "finding_id": f["id"], "advice": advice, "advice_source": source})
-        if any(r["applied"] for r in records):
-            events.emit("status", "blue", "Waiting for the target app to hot-reload the patched code...")
-            new_build = self._wait_reload(target, old_build)
-            events.emit("status", "blue", f"Target reloaded (build {new_build})" if new_build
-                        else "Target did not report a new build in time; retest will tell")
+                        {"diff": diff, "finding_id": f["id"], "advice": advice, "advice_source": advice_source,
+                         "source": source})
+        return records
+
+    def _reload(self, target: str, old_build: str | None) -> None:
+        events.emit("status", "blue", "Waiting for the target app to hot-reload the patched code...")
+        new_build = self._wait_reload(target, old_build)
+        events.emit("status", "blue", f"Target reloaded (build {new_build})" if new_build
+                    else "Target did not report a new build in time; retest will tell")
+
+    def _patch(self, case: dict, findings: list[dict], rnd: int, detections: list[dict]) -> list[dict]:
+        target = case["target"]
+        before = self.app_path.read_text(encoding="utf-8")
+        old_build = self._build(target)
+        records = self._apply_all(case, findings, rnd, detections, use_llm=True)
+        if not any(r["applied"] for r in records):
+            return records
+        self._reload(target, old_build)
+        broken = smoke_test(target)
+        if broken and any(r["source"] == "llm" and r["applied"] for r in records):
+            # Gate 2: an LLM fix that breaks normal use is not a fix. Undo this round, redo it with the ladder.
+            events.emit("status", "blue", "Regression check failed after the LLM fixes (" + "; ".join(broken)
+                        + "). Reverting them and using the built-in patch ladder.")
+            reverted = [r for r in records if r["source"] == "llm" and r["applied"]]
+            for r in reverted:
+                r.update(applied=False, reverted=True, title=r["title"] + " (reverted: broke normal use)")
+            patched_build = self._build(target)
+            self.app_path.write_text(before, encoding="utf-8")
+            self._wait_reload(target, patched_build)
+            redo = self._apply_all(case, findings, rnd, detections, use_llm=False)
+            if any(r["applied"] for r in redo):
+                self._reload(target, self._build(target))
+            records = reverted + redo
+            broken = smoke_test(target)
+        if broken:
+            events.emit("status", "blue", "Regression check still failing: " + "; ".join(broken))
+        else:
+            events.emit("status", "blue", "Regression check passed: normal search, greeting and invoices still work")
         return records
 
     # ------------------------------------------------------------ handlers

@@ -39,14 +39,14 @@ def _pretty(frm: str, to: str, kind: str, text: str, quiet: bool) -> None:
 class LocalRuntime:
     def __init__(self, target: str | None = None, requested_by: str = "demo-user",
                  quiet: bool = False, timeout: float = 240.0, app_path=None, log_path=None,
-                 work_dir=None, report_dir=None):
+                 work_dir=None, report_dir=None, patcher=None):
         self.target = target or config.TARGET_URL
         self.requested_by = requested_by
         self.quiet = quiet
         self.timeout = timeout
         self.cores = {
             "red": RedAgent(work_dir=work_dir),
-            "blue": BlueAgent(app_path=app_path, log_path=log_path, work_dir=work_dir),
+            "blue": BlueAgent(app_path=app_path, log_path=log_path, work_dir=work_dir, patcher=patcher),
             "referee": RefereeAgent(report_dir=report_dir, work_dir=work_dir),
         }
         self.queues: dict[str, asyncio.Queue] = {r: asyncio.Queue() for r in self.cores}

@@ -1,3 +1,4 @@
 flask>=3.0
 requests>=2.31
+anthropic>=2.0  # optional at runtime: only used when Blue writes fixes with Claude
 pytest>=8.0

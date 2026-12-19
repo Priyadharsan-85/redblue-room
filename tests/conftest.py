@@ -13,6 +13,10 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+# Tests are deterministic and keyless: Blue uses its built-in patch ladder unless a test
+# passes an LLMPatcher explicitly (with a fake client).
+os.environ["RB_PATCHER"] = "ladder"
+
 from redblue import events  # noqa: E402
 
 events.disable()  # tests never talk to a dashboard

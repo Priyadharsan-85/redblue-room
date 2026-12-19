@@ -518,7 +518,8 @@ function renderPatches(){
   $('patches').innerHTML = S.patches.map((p, n) => {
     const lines = (p.diff||'').split('\n').map(l => { const c = l.startsWith('+')&&!l.startsWith('+++') ? 'add' : l.startsWith('-')&&!l.startsWith('---') ? 'del' : l.startsWith('@@') ? 'hunk' : '';
       return `<span class="${c}">${esc(l)}</span>`; }).join('');
-    const who = p.advice_source === 'lyzr' ? 'Advice written by a Lyzr agent' : 'Built-in advice';
+    const who = p.source === 'llm' ? 'Fix written by Claude, checked by Blue and retested by Red'
+      : p.advice_source === 'lyzr' ? 'Advice written by a Lyzr agent' : 'Built-in fix and advice';
     return `<details class="patch"${n === S.patches.length-1 ? ' open':''}><summary><b>${esc(p.title)}</b><span>Issue ${esc(p.finding_id)}</span></summary>
       <pre class="diff">${lines}</pre><p class="why">${esc(p.advice)} <i>(${who})</i></p></details>`; }).join('');
 }
@@ -621,7 +622,7 @@ function ingest(ev){
     setLive(ev.role, ev.text);
     addNote(ev.role, ev.text, /STILL EXPLOITABLE|MISSED|ERROR|NOT detected|bypass/i.test(ev.text) && !/also caught/i.test(ev.text));
   } else if(ev.kind === 'patch'){
-    S.patches.push({title: ev.text.replace(/\s*\(.*$/, ''), finding_id: d.finding_id, diff: d.diff, advice: d.advice, advice_source: d.advice_source});
+    S.patches.push({title: ev.text.replace(/\s*\(.*$/, ''), finding_id: d.finding_id, diff: d.diff, advice: d.advice, advice_source: d.advice_source, source: d.source});
   } else if(ev.kind === 'verdict'){
     S.verdict = d.report;
     if(live && d.report && d.report.verdict === 'VERIFIED') setTimeout(celebrate, 500);
