@@ -38,11 +38,10 @@ def _kill(proc) -> None:
         pass
 
 
-@pytest.fixture()
-def target(tmp_path):
-    """A private copy of the vulnerable app on a free port, with its own log file."""
+def _start_target(tmp_path, profile):
+    """A private copy of one profile's vulnerable app on a free port, with its own log file."""
     app = tmp_path / "app.py"
-    shutil.copyfile(ROOT / "target_app" / "app.vulnerable.py", app)
+    shutil.copyfile(profile.pristine, app)
     log = tmp_path / "access.jsonl"
     port = _free_port()
     env = {**os.environ, "TARGET_PORT": str(port), "TARGET_LOG": str(log), "TARGET_RELOAD": "1"}
@@ -58,5 +57,22 @@ def target(tmp_path):
     else:
         _kill(proc)
         pytest.fail("target app did not start")
-    yield {"url": url, "app": app, "log": log, "dir": tmp_path}
+    return {"url": url, "app": app, "log": log, "dir": tmp_path, "profile": profile}, proc
+
+
+@pytest.fixture()
+def target(tmp_path):
+    """The default (Acme) target app."""
+    from redblue.targets import PROFILES
+    info, proc = _start_target(tmp_path, PROFILES["acme"])
+    yield info
+    _kill(proc)
+
+
+@pytest.fixture()
+def notes_target(tmp_path):
+    """The second (Team Notes) target app - differently built, to prove the agents generalise."""
+    from redblue.targets import PROFILES
+    info, proc = _start_target(tmp_path, PROFILES["notes"])
+    yield info
     _kill(proc)

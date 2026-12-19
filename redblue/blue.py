@@ -66,36 +66,6 @@ def detect(findings: list[dict], log: list[dict]) -> list[dict]:
     return detections
 
 
-# ------------------------------------------------------------ regression check
-def smoke_test(target: str) -> list[str]:
-    """Normal, legitimate use of the app must keep working after a patch. Returns what broke."""
-    broken: list[str] = []
-
-    def check(name, fn):
-        try:
-            if not fn():
-                broken.append(name)
-        except Exception:
-            broken.append(name)
-
-    s = requests.Session()
-    get = lambda path, **kw: s.get(target + path, timeout=5, **kw)  # noqa: E731
-    check("search finds a real product",
-          lambda: (r := get("/search", params={"q": "widget"})).status_code == 200
-          and any(x.get("name") == "widget" for x in r.json().get("results", [])))
-    check("search with no match returns nothing",
-          lambda: (r := get("/search", params={"q": "zzqq-none"})).status_code == 200 and r.json().get("count") == 0)
-    check("greeting shows the name",
-          lambda: (r := get("/greet", params={"name": "Ana"})).status_code == 200 and "Ana" in r.text)
-
-    def own_invoice():
-        tok = s.post(target + "/login", json={"username": "alice", "password": "wonderland"}, timeout=5).json()["token"]
-        r = get("/api/invoices/1", headers={"X-Token": tok})
-        return r.status_code == 200 and r.json().get("owner") == "alice"
-    check("a user can read their own invoice", own_invoice)
-    return broken
-
-
 def _short(exc: Exception) -> str:
     return " ".join(str(exc).split())[:160] or type(exc).__name__
 
@@ -105,12 +75,14 @@ class BlueAgent(AgentCore):
 
     def __init__(self, app_path: Path | None = None, log_path: Path | None = None,
                  work_dir: Path | None = None, lyzr: LyzrClient | None = None,
-                 patcher: LLMPatcher | None = None):
+                 patcher: LLMPatcher | None = None, profile=None):
         self.app_path = Path(app_path or config.APP_PATH)
         self.log_path = Path(log_path or config.LOG_PATH)
         self.work_dir = Path(work_dir or config.WORK_DIR)
         self.lyzr = lyzr or LyzrClient()
         self.patcher = patcher or LLMPatcher()
+        # The built-in patch ladder and regression check for the app under test (see redblue/targets.py).
+        self.profile = profile or config.PROFILE
         self.cases: dict[str, dict] = {}
 
     # ------------------------------------------------------------ helpers
@@ -159,7 +131,7 @@ class BlueAgent(AgentCore):
             except Exception as exc:  # gate failure, refusal, network, auth: all fall back
                 events.emit("status", "blue", f"{f['id']}: LLM fix rejected ({_short(exc)}); "
                             "using the built-in patch ladder")
-        patch = next_patch(v, src)
+        patch = next_patch(v, src, self.profile.ladder)
         if patch is not None and patch.old not in src:
             patch = None  # an earlier LLM fix rewrote the lines the ladder expects
         return patch, "ladder"
@@ -185,7 +157,7 @@ class BlueAgent(AgentCore):
             if patch is None:
                 records.append({"finding_id": f["id"], "vuln_type": v, "applied": False, "source": source,
                                 "title": "No further automated fix available - escalate to a human engineer",
-                                "level": current_level(v, src), "diff": "", "advice": "", "advice_source": "builtin"})
+                                "level": current_level(v, src, self.profile.ladder), "diff": "", "advice": "", "advice_source": "builtin"})
                 events.emit("status", "blue", f"{f['id']}: no further automated patch for {v}; escalating")
                 continue
             events.emit("status", "blue", f"Round {rnd}: applying '{patch.title}' for {f['id']} ({v}, {source})")
@@ -219,7 +191,7 @@ class BlueAgent(AgentCore):
         if not any(r["applied"] for r in records):
             return records
         self._reload(target, old_build)
-        broken = smoke_test(target)
+        broken = self.profile.smoke(target)
         if broken and any(r["source"] == "llm" and r["applied"] for r in records):
             # Gate 2: an LLM fix that breaks normal use is not a fix. Undo this round, redo it with the ladder.
             events.emit("status", "blue", "Regression check failed after the LLM fixes (" + "; ".join(broken)
@@ -234,7 +206,7 @@ class BlueAgent(AgentCore):
             if any(r["applied"] for r in redo):
                 self._reload(target, self._build(target))
             records = reverted + redo
-            broken = smoke_test(target)
+            broken = self.profile.smoke(target)
         if broken:
             events.emit("status", "blue", "Regression check still failing: " + "; ".join(broken))
         else:

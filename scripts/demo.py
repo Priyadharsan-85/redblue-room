@@ -12,6 +12,7 @@ import sys
 import time
 import urllib.request
 from pathlib import Path
+from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -49,14 +50,16 @@ def stop(p: subprocess.Popen) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--no-keep", action="store_true", help="exit instead of keeping the dashboard alive")
-    ap.add_argument("--port", default="5050")
+    ap.add_argument("--port", default=None, help="test app port (default: the active profile's port)")
     args = ap.parse_args()
 
+    config.ensure_app_file()
+    port = args.port or str(urlparse(config.TARGET_URL).port or config.PROFILE.port)
     subprocess.run([sys.executable, str(ROOT / "scripts" / "reset.py")], check=True)
-    target = f"http://127.0.0.1:{args.port}"
+    target = f"http://127.0.0.1:{port}"
     procs = [
         start([sys.executable, "dashboard/server.py"], {}),
-        start([sys.executable, "target_app/app.py"], {"TARGET_PORT": args.port}),
+        start([sys.executable, str(config.APP_PATH)], {"TARGET_PORT": port, "RB_TARGET": config.PROFILE.name}),
     ]
     try:
         if not (wait_http(config.DASHBOARD_URL) and wait_http(target + "/healthz")):
@@ -82,7 +85,7 @@ def main() -> int:
         for p in procs:
             stop(p)
         # leave the repo ready for the next run: vulnerable target restored, reports kept
-        shutil.copyfile(ROOT / "target_app" / "app.vulnerable.py", config.APP_PATH)
+        shutil.copyfile(config.PRISTINE_APP, config.APP_PATH)
 
 
 if __name__ == "__main__":

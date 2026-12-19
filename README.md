@@ -107,6 +107,17 @@ That resets the target, starts it and the dashboard, runs the three agents, prin
 The dashboard also runs the whole thing by itself: start only `python dashboard/server.py` (it also starts the
 vulnerable test app), open the page and click **Run simulation**.
 
+**Two targets.** The default app is *Acme* (billing + catalog). A second, differently built app - *Team Notes*,
+with different routes, parameter names, a form login that returns a bearer token, and HTML (not JSON) search
+results - ships to show the agents are not hard-wired to one app. Point the whole stack at it with `RB_TARGET`:
+
+```bash
+RB_TARGET=notes python scripts/demo.py
+```
+
+Red works out each app's login form, token field, auth-header style and object route by itself; the per-app parts
+(the built-in patch ladder and the regression check) live in target profiles in `redblue/targets.py`.
+
 ### The dashboard (Diwali theme, fully interactive)
 
 Each agent is a **diya** that lights up when it acts. Every message between agents is drawn as an arrow; the thick
@@ -201,20 +212,26 @@ This is an attack-and-defend *simulation in a controlled environment*, as the br
 - With credentials, Blue's fixes are written by Claude and gated as described above. Without them, Blue uses a fixed
   patch ladder per vulnerability class (a weak fix first, a correct fix second), which is what the keyless demo and
   the tests exercise. Red's payloads and the Referee's decisions are still rule-based.
-- The regression check and Red's recon are written for the bundled test app; they do not generalise to other apps yet.
-- Detection is rule-based over one audit log; the target is a three-vulnerability toy app.
+- Red's recon generalises across apps (it discovers the login form, token field, auth-header style and object route
+  on its own); the per-app parts - the built-in patch ladder, the regression check and the in-scope test accounts -
+  live in target profiles (`redblue/targets.py`). Two targets ship today (`acme`, `notes`); adding a third is a profile.
+- Without credentials Blue uses a fixed patch ladder per vulnerability class (a weak fix first, a correct fix second),
+  which is what the keyless demo and the tests exercise. The Referee's decisions are still rule-based.
+- Detection is rule-based over one audit-log format; each target is a three-vulnerability demo app.
 
 ## Layout
 
 ```
 redblue/            protocol, red.py, blue.py, referee.py, patches.py, guard.py, evidence.py,
-                    llm_patcher.py (Claude-written fixes), band_runtime.py (Band transport),
-                    local_runtime.py, lyzr_client.py
-target_app/         the deliberately vulnerable Flask app (+ pristine copy for reset)
+                    targets.py (per-app profiles), llm_patcher.py (Claude-written fixes),
+                    band_runtime.py (Band transport), local_runtime.py, lyzr_client.py
+target_app/         "Acme" - the deliberately vulnerable Flask app (+ pristine copy for reset)
+target_notes/       "Team Notes" - a second target, built differently, to prove the agents generalise
 dashboard/          Flask + SSE server and a single-file UI
 scripts/            demo.py (one command), reset.py, doctor.py (pre-flight check)
-tests/              46 tests: guard, protocol, patches, detection, evidence store, LLM patcher (fake Claude),
-                    Band adapter (fake room), Lyzr (stubbed), hand-fired attack panel and its limits, e2e
+tests/              49 tests: guard, protocol, patches, detection, evidence store, LLM patcher (fake Claude),
+                    Band adapter (fake room), Lyzr (stubbed), hand-fired attack panel and its limits,
+                    both targets end-to-end
 docs/               architecture.png/.svg, BAND_SETUP.md, DEMO_SCRIPT.md, SUBMISSION.md, sample report
 ```
 

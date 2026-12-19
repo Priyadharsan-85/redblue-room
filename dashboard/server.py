@@ -265,6 +265,9 @@ def api_reset_target():
 @app.post("/api/probe")
 def api_probe():
     """Fire one hand-picked attack at the local test app and explain the result (see redblue/probe.py)."""
+    if not config.PROFILE.probe_panel:
+        return jsonify({"ok": False, "reason": f"The Try-it-yourself panel is written for the Acme app; "
+                        f"this run targets '{config.PROFILE.name}'. Use Run simulation instead."}), 400
     if _run["running"]:
         return jsonify({"ok": False, "reason": "A simulation is running. Try again when it finishes."}), 409
     busy = _room_busy_reason()
@@ -278,7 +281,7 @@ def api_probe():
     except Exception:
         return jsonify({"ok": False, "reason": "The test app did not answer. Start it with Run simulation."}), 502
     h = _health() or {}
-    res["patched"] = h.get("build") not in (None, _build_of(ROOT / "target_app" / "app.vulnerable.py"))
+    res["patched"] = h.get("build") not in (None, _build_of(config.PRISTINE_APP))
     return jsonify({"ok": True, **res})
 
 
@@ -286,6 +289,8 @@ def api_probe():
 def api_status():
     h = _health()
     return jsonify({"running": _run["running"], "error": _run["error"], "room_case": _busy_case(),
+                    "profile": {"name": config.PROFILE.name, "title": config.PROFILE.title,
+                                "probe_panel": config.PROFILE.probe_panel},
                     "target": {"url": config.TARGET_URL, "up": h is not None,
                                "build": (h or {}).get("build")}})
 

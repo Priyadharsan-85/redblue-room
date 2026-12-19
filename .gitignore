@@ -5,7 +5,9 @@ __pycache__/
 .env
 agent_config.yaml
 target_app/logs/
+target_notes/logs/
 artifacts/
 reports/
 # running copy of the test app; Blue patches it, recreated from app.vulnerable.py
 target_app/app.py
+target_notes/app.py

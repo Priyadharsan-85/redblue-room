@@ -43,7 +43,12 @@ for mod in ("flask", "requests"):
         line(OK, f"package {mod}")
     except ImportError:
         line(BAD, f"package {mod} missing: pip install -r requirements.txt")
-for port, what in ((5050, "test app"), (5070, "dashboard")):
+from urllib.parse import urlparse  # noqa: E402
+
+from redblue import config  # noqa: E402
+
+_target_port = urlparse(config.TARGET_URL).port or 5050
+for port, what in ((_target_port, f"test app '{config.PROFILE.name}'"), (5070, "dashboard")):
     line(OK, f"port {port} ({what}) is {port_state(port)}")
 
 print("\n2. Band")
@@ -68,7 +73,6 @@ else:
                 line(OK, f"agent_config.yaml: '{role}' has an id and a key")
     except Exception as exc:
         line(BAD, f"agent_config.yaml could not be read: {exc}")
-from redblue import config  # noqa: E402
 line(OK, "Band display names: " + ", ".join(f"{k}={v!r}" for k, v in config.NAMES.items())
      + "  (must match the names you gave the agents in Band)")
 

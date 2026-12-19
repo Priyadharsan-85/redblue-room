@@ -13,8 +13,7 @@ from redblue import config  # noqa: E402
 
 
 def main() -> None:
-    pristine = ROOT / "target_app" / "app.vulnerable.py"
-    shutil.copyfile(pristine, config.APP_PATH)
+    shutil.copyfile(config.PRISTINE_APP, config.APP_PATH)
     config.LOG_PATH.unlink(missing_ok=True)
     for d in (config.WORK_DIR, config.REPORT_DIR):
         if d.exists():

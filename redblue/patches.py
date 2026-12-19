@@ -53,7 +53,7 @@ IDOR_NEW = (
     "    return jsonify(dict(inv))\n"
 )
 
-PATCHES: dict[str, list[Patch]] = {
+PATCHES: dict[str, list[Patch]] = {  # the Acme app's ladder
     "sqli": [
         Patch(
             "sqli", 1, "Parameterised query", SQLI_OLD, SQLI_NEW,
@@ -79,17 +79,56 @@ PATCHES: dict[str, list[Patch]] = {
 }
 
 
-def current_level(vuln: str, src: str) -> int:
+# --- exact snippets from target_notes/app.py ---------------------------------
+NOTES_SQLI_OLD = (
+    "    sql = f\"SELECT id, title FROM notes WHERE private = 0 AND title LIKE '%{term}%'\"\n"
+    "    try:\n"
+    "        rows = db().execute(sql).fetchall()\n"
+)
+NOTES_SQLI_NEW = (
+    "    sql = \"SELECT id, title FROM notes WHERE private = 0 AND title LIKE ?\"\n"
+    "    try:\n"
+    "        rows = db().execute(sql, (f\"%{term}%\",)).fetchall()  # blue-patch r1: parameterised query\n"
+)
+NOTES_XSS_ORIG = '    who = request.args.get("who", "there")\n'
+NOTES_XSS_V1_LINE = '    who = re.sub(r"(?i)<\\s*script", "", who)  # blue-patch r1: strip script tags\n'
+NOTES_XSS_V2_LINE = "    who = html.escape(who, quote=True)  # blue-patch r2: contextual output encoding\n"
+NOTES_IDOR_OLD = (
+    '    g.resource_owner = note["author"]\n'
+    "    return jsonify(dict(note))\n"
+)
+NOTES_IDOR_NEW = (
+    '    g.resource_owner = note["author"]\n'
+    '    if note["author"] != user:  # blue-patch r1: object-level authorisation check\n'
+    '        return jsonify({"error": "forbidden"}), 403\n'
+    "    return jsonify(dict(note))\n"
+)
+
+NOTES_PATCHES: dict[str, list[Patch]] = {
+    "sqli": [Patch("sqli", 1, "Parameterised query", NOTES_SQLI_OLD, NOTES_SQLI_NEW,
+                   "The search term is bound as a parameter, never concatenated into SQL.")],
+    "xss": [
+        Patch("xss", 1, "Strip script tags", NOTES_XSS_ORIG, NOTES_XSS_ORIG + NOTES_XSS_V1_LINE,
+              "Quick mitigation: remove script-tag openers from reflected input."),
+        Patch("xss", 2, "Contextual output encoding", NOTES_XSS_V1_LINE, NOTES_XSS_V2_LINE,
+              "Blacklists are bypassable (event handlers, SVG, ...). HTML-encode on output instead."),
+    ],
+    "idor": [Patch("idor", 1, "Object-level authorisation", NOTES_IDOR_OLD, NOTES_IDOR_NEW,
+                   "Verify the signed-in user wrote the requested note before returning it.")],
+}
+
+
+def current_level(vuln: str, src: str, ladder: dict[str, list[Patch]] | None = None) -> int:
     level = 0
-    for p in PATCHES.get(vuln, []):
+    for p in (PATCHES if ladder is None else ladder).get(vuln, []):
         if p.new in src and p.new != p.old:
             level = max(level, p.level)
     return level
 
 
-def next_patch(vuln: str, src: str) -> Patch | None:
-    level = current_level(vuln, src)
-    for p in PATCHES.get(vuln, []):
+def next_patch(vuln: str, src: str, ladder: dict[str, list[Patch]] | None = None) -> Patch | None:
+    level = current_level(vuln, src, ladder)
+    for p in (PATCHES if ladder is None else ladder).get(vuln, []):
         if p.level == level + 1:
             return p
     return None

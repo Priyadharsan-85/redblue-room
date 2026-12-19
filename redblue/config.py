@@ -23,25 +23,31 @@ def _load_dotenv() -> None:
 
 _load_dotenv()
 
+from .targets import get_profile  # noqa: E402  (after .env is loaded)
+
 
 def _env(key: str, default: str) -> str:
     return os.getenv(key, default)
 
 
-TARGET_URL = _env("RB_TARGET_URL", "http://127.0.0.1:5050")
-APP_PATH = Path(_env("RB_APP_PATH", str(ROOT / "target_app" / "app.py")))
-LOG_PATH = Path(_env("RB_LOG_PATH", str(ROOT / "target_app" / "logs" / "access.jsonl")))
+# Which test app this run is about (see redblue/targets.py): acme (default) or notes.
+PROFILE = get_profile(_env("RB_TARGET", "acme"))
+TARGET_URL = _env("RB_TARGET_URL", f"http://127.0.0.1:{PROFILE.port}")
+APP_PATH = Path(_env("RB_APP_PATH", str(PROFILE.dir / "app.py")))
+LOG_PATH = Path(_env("RB_LOG_PATH", str(PROFILE.dir / "logs" / "access.jsonl")))
 WORK_DIR = Path(_env("RB_WORK_DIR", str(ROOT / "artifacts")))
 REPORT_DIR = Path(_env("RB_REPORT_DIR", str(ROOT / "reports")))
 DASHBOARD_URL = _env("DASHBOARD_URL", "http://127.0.0.1:5070")
 MAX_ROUNDS = int(_env("RB_MAX_ROUNDS", "3"))
 RELOAD_TIMEOUT = float(_env("RB_RELOAD_TIMEOUT", "25"))
 
-PRISTINE_APP = ROOT / "target_app" / "app.vulnerable.py"
+PRISTINE_APP = PROFILE.pristine
+# Test accounts the engagement scope grants Red (it also picks up any it finds on the app's pages).
+SCOPE_CREDENTIALS = PROFILE.credentials
 
 
 def ensure_app_file() -> Path:
-    """The running copy of the test app (target_app/app.py) is not in git, because Blue rewrites it
+    """The running copy of the test app (<target>/app.py) is not in git, because Blue rewrites it
     on every run. Create it from the pristine source when it is missing."""
     if not APP_PATH.exists():
         APP_PATH.parent.mkdir(parents=True, exist_ok=True)
